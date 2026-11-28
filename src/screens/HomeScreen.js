@@ -9,7 +9,7 @@ import { recent, templates, addTx } from '../db';
 const WALLET_COLOR = { bank: 'text', cash: 'income', meal: 'meal', saving: 'saving' };
 const WALLET_ICON = { bank: 'bank', cash: 'cash', meal: 'food', saving: 'piggy-bank' };
 
-export default function HomeScreen({ tick = 0, onAdd }) {
+export default function HomeScreen({ tick = 0, onAdd, onSim }) {
   const { c, toggle, name } = useTheme();
   const [hide, setHide] = useState(false);
   const [data, setData] = useState(null);
@@ -59,8 +59,8 @@ export default function HomeScreen({ tick = 0, onAdd }) {
             <Icon name={t.icon} size={22} color={c.text} /><Text style={s.tplText}>{t.label}</Text>
           </Pressable>
         ))}
-        {[['receipt', 'Fiş Tara'], ['cash-refund', 'Nakit Çek'], ['text-box-plus', 'Metinle Ekle']].map(([i, l]) => (
-          <Pressable key={l} style={s.tpl} onPress={onAdd}><Icon name={i} size={22} color={c.text} /><Text style={s.tplText}>{l}</Text></Pressable>
+        {[['receipt', 'Fiş Tara'], ['cash-refund', 'Nakit Çek'], ['text-box-plus', 'Metinle Ekle'], ['help-circle-outline', 'Alabilir miyim?']].map(([i, l]) => (
+          <Pressable key={l} style={s.tpl} onPress={() => (l === 'Alabilir miyim?' ? onSim() : onAdd(l === 'Nakit Çek' ? { kind: 'transfer', from: 'bank', to: 'cash' } : null))}><Icon name={i} size={22} color={c.text} /><Text style={s.tplText}>{l}</Text></Pressable>
         ))}
       </View>
 

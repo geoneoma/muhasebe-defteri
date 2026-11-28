@@ -53,3 +53,37 @@ export function statementMonthOf(ts, cutDay) {
   const shift = d.getDate() > cutDay ? 1 : 0;
   return new Date(d.getFullYear(), d.getMonth() + shift, 1);
 }
+
+export function periodStart() {
+  const { end } = periodInfo();
+  return new Date(end.getFullYear(), end.getMonth() - 1, end.getDate()).getTime();
+}
+
+// Kredi kartı: kesim ve son ödeme tarihleri
+const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+export function upcomingDues(card, n = 4, now = new Date()) {
+  const list = [];
+  for (let k = -1; k <= n; k++) {
+    const stmt = new Date(now.getFullYear(), now.getMonth() + k, card.cut_day);
+    let due = new Date(stmt.getFullYear(), stmt.getMonth(), card.due_day);
+    if (due <= stmt) due = new Date(stmt.getFullYear(), stmt.getMonth() + 1, card.due_day);
+    if (dayStart(due) >= dayStart(now)) list.push({ stmt, due });
+  }
+  return list;
+}
+export function nextStatement(card, now = new Date()) {
+  let stmt = new Date(now.getFullYear(), now.getMonth(), card.cut_day);
+  if (dayStart(stmt) < dayStart(now)) stmt = new Date(now.getFullYear(), now.getMonth() + 1, card.cut_day);
+  return stmt;
+}
+export function statementEstimate(card, installments, now = new Date()) {
+  const stmt = nextStatement(card, now);
+  let total = 0;
+  installments.forEach((i) => {
+    const s = statementMonthOf(i.start_ts, card.cut_day);
+    const idx = (stmt.getFullYear() - s.getFullYear()) * 12 + (stmt.getMonth() - s.getMonth());
+    if (idx >= 0 && idx < i.months) total += i.total / i.months;
+  });
+  return total;
+}
+export const fmtDate = (d) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });

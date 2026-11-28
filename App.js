@@ -8,6 +8,14 @@ import { ThemeProvider, useTheme, fonts } from './src/theme';
 import { initDb } from './src/db';
 import HomeScreen from './src/screens/HomeScreen';
 import AddModal from './src/screens/AddModal';
+import ReportsScreen from './src/screens/ReportsScreen';
+import WalletsScreen from './src/screens/WalletsScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import SimModal from './src/screens/SimModal';
+import * as Notifications from 'expo-notifications';
+import { setupNotifications, rescheduleAll } from './src/notify';
+import { addTx, templateById, getSetting, setSetting } from './src/db';
+import { playExpense } from './src/sounds';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -49,20 +57,53 @@ function Shell() {
   const insets = useSafeAreaInsets();
   const [splash, setSplash] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
+  const [preset, setPreset] = useState(null);
+  const [tab, setTab] = useState('home');
   const [tick, setTick] = useState(0);
+  const [simOpen, setSimOpen] = useState(false);
+  const refresh = () => { setTick((t) => t + 1); rescheduleAll().catch(() => {}); };
+  useEffect(() => {
+    setupNotifications().then(rescheduleAll).catch(() => {});
+    const handle = (r) => {
+      try {
+        if (!r) return;
+        const key = `${r.notification.request.identifier}:${r.notification.date}:${r.actionIdentifier}`;
+        if (getSetting('last_resp', '') === key) return;
+        setSetting('last_resp', key);
+        const tid = r.notification.request.content.data?.templateId;
+        if (r.actionIdentifier === 'yes' && tid) {
+          const t = templateById(tid);
+          if (t) { addTx({ kind: 'expense', amount: t.amount, wallet_id: t.wallet_id, category: t.category }); playExpense(); setTick((x) => x + 1); }
+        }
+      } catch (e) {}
+    };
+    Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
+    return () => sub.remove();
+  }, []);
+  const openAdd = (p) => { setPreset(p || null); setAddOpen(true); };
+  const tabBtn = (id, icon) => (
+    <Pressable key={id} onPress={() => setTab(id)} style={{ padding: 10 }}>
+      <Icon name={icon} size={26} color={tab === id ? c.text : c.muted} />
+    </Pressable>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      <HomeScreen tick={tick} onAdd={() => setAddOpen(true)} />
-      <AddModal visible={addOpen} onClose={() => setAddOpen(false)} onSaved={() => setTick((t) => t + 1)} />
+      {tab === 'home' && <HomeScreen tick={tick} onAdd={openAdd} onSim={() => setSimOpen(true)} />}
+      {tab === 'reports' && <ReportsScreen tick={tick} />}
+      {tab === 'wallets' && <WalletsScreen tick={tick} onAdd={openAdd} onChange={refresh} />}
+      {tab === 'settings' && <SettingsScreen onChange={refresh} />}
+      <SimModal visible={simOpen} onClose={() => setSimOpen(false)} />
+      <AddModal visible={addOpen} preset={preset} onClose={() => setAddOpen(false)} onSaved={refresh} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: c.surface, paddingBottom: insets.bottom + 8, paddingTop: 8 }}>
-        <Icon name="home" size={26} color={c.text} />
-        <Icon name="chart-line" size={26} color={c.muted} />
-        <Pressable onPress={() => setAddOpen(true)} style={{ marginTop: -28, width: 62, height: 62, borderRadius: 31, backgroundColor: c.income, alignItems: 'center', justifyContent: 'center' }}>
+        {tabBtn('home', 'home')}
+        {tabBtn('reports', 'chart-line')}
+        <Pressable onPress={() => openAdd(null)} style={{ marginTop: -28, width: 62, height: 62, borderRadius: 31, backgroundColor: c.income, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="plus" size={32} color="#0F1626" />
         </Pressable>
-        <Icon name="wallet" size={26} color={c.muted} />
-        <Icon name="cog" size={26} color={c.muted} />
+        {tabBtn('wallets', 'wallet')}
+        {tabBtn('settings', 'cog')}
       </View>
       {splash && <Splash onDone={() => setSplash(false)} />}
     </View>

@@ -23,6 +23,8 @@ export function initDb() {
       id INTEGER PRIMARY KEY AUTOINCREMENT, card_id INTEGER, title TEXT, total REAL, months INTEGER, start_ts INTEGER);
     CREATE TABLE IF NOT EXISTS subscriptions(
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, amount REAL, day INTEGER);
+    CREATE TABLE IF NOT EXISTS habits(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, template_id INTEGER, hour INTEGER, minute INTEGER);
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
   `);
   const n = db.getFirstSync('SELECT COUNT(*) AS n FROM wallets').n;
@@ -98,3 +100,49 @@ export function setBalance(wallet_id, newBalance) {
       [Date.now(), 'adjust', newBalance - cur, wallet_id, 'Bakiye düzeltme', '']);
   });
 }
+
+// ---- Rapor / varlık yardımcıları ----
+export function assetsList() {
+  return db.getAllSync('SELECT * FROM assets ORDER BY id').map((a) => ({ ...a, change: lastChange(a.id) }));
+}
+// Ay sonu güncel TL değeri girilince: ilk seferde başlangıç değeri de kaydedilir ki değişim % hesaplanabilsin.
+export function updateAssetValue(id, v) {
+  const month = new Date().toISOString().slice(0, 7);
+  db.withTransactionSync(() => {
+    const n = db.getFirstSync('SELECT COUNT(*) AS n FROM asset_snapshots WHERE asset_id=?', [id]).n;
+    if (n === 0) {
+      const cur = db.getFirstSync('SELECT try_value FROM assets WHERE id=?', [id]).try_value;
+      db.runSync('INSERT INTO asset_snapshots(asset_id,month,try_value) VALUES(?,?,?)', [id, 'baslangic', cur]);
+    }
+    db.runSync('INSERT INTO asset_snapshots(asset_id,month,try_value) VALUES(?,?,?)', [id, month, v]);
+    db.runSync('UPDATE assets SET try_value=? WHERE id=?', [v, id]);
+  });
+}
+export const categoryTotals = (since) =>
+  db.getAllSync("SELECT category, SUM(amount) AS total FROM transactions WHERE kind='expense' AND ts>=? GROUP BY category ORDER BY total DESC", [since]);
+export const periodSum = (kind, since) =>
+  db.getFirstSync('SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE kind=? AND ts>=?', [kind, since]).s;
+export function noSpendStreak() {
+  const last = db.getFirstSync("SELECT MAX(ts) AS t FROM transactions WHERE kind='expense'").t;
+  const first = db.getFirstSync('SELECT MIN(ts) AS t FROM transactions').t;
+  const ref = last ?? first;
+  if (!ref) return 0;
+  const d0 = new Date(ref); d0.setHours(0, 0, 0, 0);
+  const d1 = new Date(); d1.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((d1 - d0) / 86400000));
+}
+
+// ---- Kartlar, taksitler, abonelikler, alışkanlıklar ----
+export const cardsList = () => db.getAllSync('SELECT * FROM cards ORDER BY id');
+export const addCard = (name, cut, due) => db.runSync('INSERT INTO cards(name,cut_day,due_day) VALUES(?,?,?)', [name, cut, due]);
+export const installmentsOf = (cardId) => db.getAllSync('SELECT * FROM installments WHERE card_id=? ORDER BY id DESC', [cardId]);
+export const addInstallment = (cardId, title, total, months) =>
+  db.runSync('INSERT INTO installments(card_id,title,total,months,start_ts) VALUES(?,?,?,?,?)', [cardId, title, total, months, Date.now()]);
+export const subsList = () => db.getAllSync('SELECT * FROM subscriptions ORDER BY day');
+export const addSub = (name, amount, day) => db.runSync('INSERT INTO subscriptions(name,amount,day) VALUES(?,?,?)', [name, amount, day]);
+export const habitsList = () => db.getAllSync('SELECT h.*, t.label, t.amount, t.category FROM habits h LEFT JOIN templates t ON t.id=h.template_id ORDER BY h.hour,h.minute');
+export const addHabit = (tid, h, m) => db.runSync('INSERT INTO habits(template_id,hour,minute) VALUES(?,?,?)', [tid, h, m]);
+export const templateById = (id) => db.getFirstSync('SELECT * FROM templates WHERE id=?', [id]);
+const DEL = ['cards', 'installments', 'subscriptions', 'habits'];
+export const delRow = (table, id) => { if (DEL.includes(table)) db.runSync(`DELETE FROM ${table} WHERE id=?`, [id]); };
+export const hasForeignAssets = () => db.getFirstSync("SELECT COUNT(*) AS n FROM assets WHERE unit!='TRY'").n > 0;
