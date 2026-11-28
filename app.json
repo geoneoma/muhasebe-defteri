@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Muhasebe Defteri",
+    "slug": "muhasebe-defteri",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "splash": { "image": "./assets/icon.png", "resizeMode": "contain", "backgroundColor": "#0F1626" },
+    "android": {
+      "package": "com.arda.muhasebedefteri",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0F1626" },
+      "permissions": ["POST_NOTIFICATIONS", "RECORD_AUDIO", "CAMERA"]
+    },
+    "plugins": ["expo-font", "expo-sqlite"]
+  }
+}
