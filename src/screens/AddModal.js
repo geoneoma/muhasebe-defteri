@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useTheme, fonts, space, radius, size, num } from '../theme';
+import { playIncome, playExpense } from '../sounds';
 import { addTx, setBalance, moveToSavings, wallets } from '../db';
 
 const KINDS = [['income', 'Gelir'], ['expense', 'Gider'], ['transfer', 'Virman'], ['adjust', 'Bakiye']];
@@ -40,7 +41,10 @@ export default function AddModal({ visible, onClose, onSaved }) {
     else if (kind === 'transfer' && to === 'saving') {
       moveToSavings({ name: aName || aUnit, unit: aUnit, qty: aUnit === 'TRY' ? a : num_(aQty), tryValue: a });
     } else if (kind === 'transfer') addTx({ kind, amount: a, wallet_id: from, to_wallet_id: to, category: 'Virman', note, ts });
-    else addTx({ kind, amount: a, wallet_id: from, category: cat || 'Diğer', note, ts });
+    else {
+      addTx({ kind, amount: a, wallet_id: from, category: cat || 'Diğer', note, ts });
+      if (kind === 'income') playIncome(); else playExpense();
+    }
     reset(); onSaved(); onClose();
   };
 

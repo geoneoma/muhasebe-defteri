@@ -6,12 +6,37 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "splash": { "image": "./assets/icon.png", "resizeMode": "contain", "backgroundColor": "#0F1626" },
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F1626"
+    },
     "android": {
       "package": "com.arda.muhasebedefteri",
-      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0F1626" },
-      "permissions": ["POST_NOTIFICATIONS", "RECORD_AUDIO", "CAMERA"]
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0F1626"
+      },
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "RECORD_AUDIO",
+        "CAMERA"
+      ]
     },
-    "plugins": ["expo-font", "expo-sqlite"]
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/PlusJakartaSans_400Regular.ttf",
+            "./assets/fonts/PlusJakartaSans_500Medium.ttf",
+            "./assets/fonts/PlusJakartaSans_700Bold.ttf",
+            "./assets/fonts/PlusJakartaSans_800ExtraBold.ttf",
+            "./assets/fonts/material-community.ttf"
+          ]
+        }
+      ],
+      "expo-sqlite"
+    ]
   }
 }

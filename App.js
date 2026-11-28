@@ -3,11 +3,7 @@ import { View, Text, Pressable, Animated, ScrollView, StyleSheet } from 'react-n
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
-import {
-  useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium,
-  PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import Icon from './src/Icon';
 import { ThemeProvider, useTheme, fonts } from './src/theme';
 import { initDb } from './src/db';
 import HomeScreen from './src/screens/HomeScreen';
@@ -74,13 +70,12 @@ function Shell() {
 }
 
 export default function App() {
-  const [loaded, fontError] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
   const [dbState, setDbState] = useState({ ready: false, error: null });
   useEffect(() => {
     try { initDb(); setDbState({ ready: true, error: null }); }
     catch (e) { setDbState({ ready: false, error: String(e?.stack || e) }); }
   }, []);
-  const fontsOk = loaded || !!fontError;
+  const fontsOk = true; // fontlar APK içine gömülü
   useEffect(() => {
     if ((fontsOk && dbState.ready) || dbState.error) SplashScreen.hideAsync().catch(() => {});
   }, [fontsOk, dbState]);

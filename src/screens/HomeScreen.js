@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
+import Icon from '../Icon';
 import { useTheme, fonts, space, radius, size, num } from '../theme';
 import { balances, netWorth, safeToSpend, fmt, mealDaily } from '../finance';
+import { playExpense } from '../sounds';
 import { recent, templates, addTx } from '../db';
 
 const WALLET_COLOR = { bank: 'text', cash: 'income', meal: 'meal', saving: 'saving' };
@@ -54,7 +55,7 @@ export default function HomeScreen({ tick = 0, onAdd }) {
       <View style={s.tplRow}>
         {data.tpl.map((t) => (
           <Pressable key={t.id} style={s.tpl}
-            onPress={() => { addTx({ kind: 'expense', amount: t.amount, wallet_id: t.wallet_id, category: t.category }); load(); }}>
+            onPress={() => { addTx({ kind: 'expense', amount: t.amount, wallet_id: t.wallet_id, category: t.category }); playExpense(); load(); }}>
             <Icon name={t.icon} size={22} color={c.text} /><Text style={s.tplText}>{t.label}</Text>
           </Pressable>
         ))}
