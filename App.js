@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Animated, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Animated, ScrollView, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import {
@@ -12,6 +13,26 @@ import { initDb } from './src/db';
 import HomeScreen from './src/screens/HomeScreen';
 import AddModal from './src/screens/AddModal';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Çalışırken oluşan hatayı donmak yerine ekranda gösterir.
+class ErrorBoundary extends React.Component {
+  state = { err: null };
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return <ErrorView text={String(this.state.err?.stack || this.state.err)} />;
+  }
+}
+function ErrorView({ text }) {
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: '#0F1626' }} contentContainerStyle={{ padding: 24, paddingTop: 64 }}>
+      <Text style={{ color: '#FF6B5E', fontSize: 18, fontWeight: '700' }}>Bir hata oluştu</Text>
+      <Text style={{ color: '#ECEFF7', marginTop: 12 }} selectable>{text}</Text>
+    </ScrollView>
+  );
+}
+
 function Splash({ onDone }) {
   const op = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
@@ -19,7 +40,7 @@ function Splash({ onDone }) {
     return () => clearTimeout(t);
   }, []);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#0F1626', alignItems: 'center', justifyContent: 'center', opacity: op }]}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#0F1626', alignItems: 'center', justifyContent: 'center', opacity: op }]}>
       <Icon name="notebook-outline" size={72} color="#E6B94A" />
       <Text style={{ color: '#ECEFF7', fontFamily: fonts.extra, fontSize: 26, marginTop: 16 }}>Muhasebe Defteri</Text>
       <Text style={{ color: '#2ECC8F', fontFamily: fonts.regular, fontSize: 14, marginTop: 6 }}>Ortak defterimiz güncel.</Text>
@@ -53,9 +74,21 @@ function Shell() {
 }
 
 export default function App() {
-  const [loaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
-  const [ready, setReady] = useState(false);
-  useEffect(() => { initDb(); setReady(true); }, []);
-  if (!loaded || !ready) return null;
-  return <SafeAreaProvider><ThemeProvider><Shell /></ThemeProvider></SafeAreaProvider>;
+  const [loaded, fontError] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
+  const [dbState, setDbState] = useState({ ready: false, error: null });
+  useEffect(() => {
+    try { initDb(); setDbState({ ready: true, error: null }); }
+    catch (e) { setDbState({ ready: false, error: String(e?.stack || e) }); }
+  }, []);
+  const fontsOk = loaded || !!fontError;
+  useEffect(() => {
+    if ((fontsOk && dbState.ready) || dbState.error) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsOk, dbState]);
+  if (dbState.error) return <ErrorView text={'Veritabanı hatası:\n' + dbState.error} />;
+  if (!fontsOk || !dbState.ready) return null;
+  return (
+    <ErrorBoundary>
+      <SafeAreaProvider><ThemeProvider><Shell /></ThemeProvider></SafeAreaProvider>
+    </ErrorBoundary>
+  );
 }
