@@ -1,6 +1,7 @@
 // TÜM tasarım tokenları burada. Görünümü değiştirmek için sadece bu dosyayı düzenle.
 import React, { createContext, useContext, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { getSetting, setSetting } from './db';
 
 export const fonts = {
   regular: 'PlusJakartaSans_400Regular',
@@ -27,7 +28,8 @@ export const palettes = {
 const Ctx = createContext(null);
 export function ThemeProvider({ children }) {
   const system = useColorScheme();
-  const [mode, setMode] = useState('system'); // 'system' | 'dark' | 'light'
+  const [mode, setModeState] = useState(() => { try { return getSetting('theme_mode', 'system'); } catch (e) { return 'system'; } });
+  const setMode = (m) => { setModeState(m); try { setSetting('theme_mode', m); } catch (e) {} };
   const name = mode === 'system' ? (system === 'light' ? 'light' : 'dark') : mode;
   const toggle = () => setMode(name === 'dark' ? 'light' : 'dark');
   return <Ctx.Provider value={{ c: palettes[name], name, mode, setMode, toggle }}>{children}</Ctx.Provider>;

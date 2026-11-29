@@ -2,17 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useTheme, fonts, space, radius, size, num } from '../theme';
 import { playIncome, playExpense } from '../sounds';
-import { addTx, setBalance, moveToSavings, wallets } from '../db';
+import { addTx, addCardExpense, setBalance, moveToSavings, cardsList } from '../db';
 import { parseEntry } from '../parse';
+import { walletLabel } from '../finance';
 
 const KINDS = [['income', 'Gelir'], ['expense', 'Gider'], ['transfer', 'Virman'], ['adjust', 'Bakiye']];
 const CATS = {
   income: ['Maaş', 'Yemek kartı', 'Geri ödeme', 'Diğer'],
   expense: ['Yemek', 'Market', 'Kahve', 'Ulaşım', 'Fatura', 'Eğlence', 'Diğer'],
 };
-const WNAME = { bank: 'Banka', cash: 'Nakit', meal: 'Yemek Kartı', saving: 'Birikim' };
 const UNITS = ['TRY', 'USD', 'EUR', 'GRAM_ALTIN', 'FON'];
 const DAYS = ['Bugün', 'Dün', '2 gün önce'];
+const MONTHS = [1, 3, 6, 9, 12];
 
 export default function AddModal({ visible, onClose, onSaved, preset }) {
   const { c } = useTheme();
@@ -24,32 +25,42 @@ export default function AddModal({ visible, onClose, onSaved, preset }) {
   const [cat, setCat] = useState('');
   const [note, setNote] = useState('');
   const [dayOffset, setDayOffset] = useState(0);
+  const [months, setMonths] = useState(1);
   const [aName, setAName] = useState('');
   const [aUnit, setAUnit] = useState('USD');
   const [aQty, setAQty] = useState('');
   const [text, setText] = useState('');
   const [hint, setHint] = useState('');
 
+  const cards = cardsList();
+  const cardIds = cards.map((k) => `card:${k.id}`);
+  const lbl = (id) => walletLabel(id, cards);
+
   useEffect(() => {
     if (!visible) return;
     setKind(preset?.kind || 'income'); setFrom(preset?.from || 'bank'); setTo(preset?.to || 'cash'); setCat('');
-    setText(''); setHint('');
+    setText(''); setHint(''); setMonths(1);
   }, [visible]);
 
   const num_ = (v) => parseFloat(String(v).replace(/\./g, '').replace(',', '.')) || 0;
-  const W = wallets().map((w) => w.id).filter((id) => id !== 'saving');
-  const toList = [...W, 'saving'];
-  const reset = () => { setAmount(''); setCat(''); setNote(''); setAName(''); setAQty(''); setDayOffset(0); };
+  const fromList = kind === 'expense' ? ['bank', 'cash', 'meal', ...cardIds]
+    : kind === 'adjust' ? ['bank', 'cash', 'meal', ...cardIds] : ['bank', 'cash', 'meal'];
+  const toList = ['bank', 'cash', 'meal', 'saving', ...cardIds].filter((i) => i !== from);
+  const isCard = String(from).startsWith('card:');
+  const reset = () => { setAmount(''); setCat(''); setNote(''); setAName(''); setAQty(''); setDayOffset(0); setMonths(1); };
 
   const understand = () => {
     const p = parseEntry(text);
-    setKind(p.kind); setFrom(p.from); setTo(p.to); setCat(p.category === 'Diğer' && p.kind === 'transfer' ? '' : p.category);
-    setDayOffset(p.dayOffset); setAmount(p.amount != null ? String(p.amount).replace('.', ',') : '');
+    setKind(p.kind); setFrom(p.card && cardIds.length ? cardIds[0] : p.from); setTo(p.to);
+    setCat(p.category === 'Diğer' && p.kind === 'transfer' ? '' : p.category);
+    setDayOffset(p.dayOffset); setMonths(p.months || 1);
+    setAmount(p.amount != null ? String(p.amount).replace('.', ',') : '');
     if (p.unit) setAUnit(p.unit);
     if (p.qty != null) setAQty(String(p.qty));
     setNote(text);
-    setHint(p.amount == null && !(p.kind === 'transfer' && p.to === 'saving' && p.unit !== 'TRY')
-      ? 'Tutarı anlayamadım, aşağıya yaz.' : p.to === 'saving' && p.unit && p.unit !== 'TRY' ? 'TL karşılığını yukarıdaki tutara yaz.' : 'Anladım. Kontrol edip Kaydet.');
+    setHint(p.card && !cardIds.length ? 'Kredi kartı kayıtlı değil: Cüzdanlar → Kartlar bölümünden ekle.'
+      : p.amount == null && !(p.kind === 'transfer' && p.to === 'saving' && p.unit !== 'TRY') ? 'Tutarı anlayamadım, aşağıya yaz.'
+      : p.to === 'saving' && p.unit && p.unit !== 'TRY' ? 'TL karşılığını yukarıdaki tutara yaz.' : 'Anladım. Kontrol edip Kaydet.');
   };
 
   const save = () => {
@@ -59,8 +70,11 @@ export default function AddModal({ visible, onClose, onSaved, preset }) {
     if (kind === 'adjust') setBalance(from, a);
     else if (kind === 'transfer' && to === 'saving') {
       moveToSavings({ name: aName || aUnit, unit: aUnit, qty: aUnit === 'TRY' ? a : num_(aQty), tryValue: a });
-    } else if (kind === 'transfer') addTx({ kind, amount: a, wallet_id: from, to_wallet_id: to, category: 'Virman', note, ts });
-    else {
+    } else if (kind === 'transfer') addTx({ kind, amount: a, wallet_id: from, to_wallet_id: to, category: String(to).startsWith('card:') ? 'Kart borcu ödeme' : 'Virman', note, ts });
+    else if (kind === 'expense' && isCard) {
+      addCardExpense({ cardId: parseInt(from.slice(5), 10), amount: a, months, category: cat || 'Diğer', note, ts });
+      playExpense();
+    } else {
       addTx({ kind, amount: a, wallet_id: from, category: cat || 'Diğer', note, ts });
       if (kind === 'income') playIncome(); else playExpense();
     }
@@ -85,7 +99,7 @@ export default function AddModal({ visible, onClose, onSaved, preset }) {
             <Text style={s.label}>Yazarak ekle (sesle: klavyedeki mikrofon)</Text>
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <TextInput style={[s.input, { flex: 1, fontSize: size.body }]} value={text} onChangeText={setText}
-                placeholder="Dün akşam yemekte 850 TL ödedim" placeholderTextColor={c.muted} multiline />
+                placeholder="Dün akşam kredi kartıyla 850 TL yemek" placeholderTextColor={c.muted} multiline />
               <Pressable style={[s.chip, { backgroundColor: c.income, justifyContent: 'center' }]} onPress={understand}>
                 <Text style={[s.chipText, { color: '#0F1626' }]}>Anla</Text>
               </Pressable>
@@ -93,22 +107,28 @@ export default function AddModal({ visible, onClose, onSaved, preset }) {
             {!!hint && <Text style={{ color: c.muted, fontFamily: fonts.regular, marginTop: space.sm }}>{hint}</Text>}
 
             <View style={{ height: space.lg }} />
-            <Chips items={KINDS.map((k) => k[0])} value={kind} onPick={(k) => { setKind(k); setCat(''); }}
+            <Chips items={KINDS.map((k) => k[0])} value={kind}
+              onPick={(k) => { setKind(k); setCat(''); if (k !== 'expense' && k !== 'adjust' && String(from).startsWith('card:')) setFrom('bank'); }}
               label={(k) => KINDS.find((x) => x[0] === k)[1]} />
 
-            <Text style={s.label}>{kind === 'adjust' ? 'Yeni bakiye (₺)' : 'Tutar (₺)'}</Text>
+            <Text style={s.label}>{kind === 'adjust' ? (isCard ? 'Yeni borç (₺)' : 'Yeni bakiye (₺)') : 'Tutar (₺)'}</Text>
             <TextInput style={s.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad"
               placeholder="0" placeholderTextColor={c.muted} />
 
             <Text style={s.label}>
-              {kind === 'income' ? 'Hangi cüzdana geldi?' : kind === 'expense' ? 'Hangi cüzdandan çıktı?'
+              {kind === 'income' ? 'Hangi cüzdana geldi?' : kind === 'expense' ? 'Nasıl ödedin?'
                 : kind === 'transfer' ? 'Nereden?' : 'Hangi cüzdan?'}
             </Text>
-            <Chips items={W} value={from} onPick={setFrom} label={(i) => WNAME[i]} />
+            <Chips items={fromList} value={from} onPick={setFrom} label={lbl} />
+
+            {kind === 'expense' && isCard && (<>
+              <Text style={s.label}>Taksit</Text>
+              <Chips items={MONTHS} value={months} onPick={setMonths} label={(m) => (m === 1 ? 'Peşin' : `${m} taksit`)} />
+            </>)}
 
             {kind === 'transfer' && (<>
               <Text style={s.label}>Nereye?</Text>
-              <Chips items={toList.filter((i) => i !== from)} value={to} onPick={setTo} label={(i) => WNAME[i]} />
+              <Chips items={toList} value={to} onPick={setTo} label={lbl} />
             </>)}
 
             {kind === 'transfer' && to === 'saving' && (<>

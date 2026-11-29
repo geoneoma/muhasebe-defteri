@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TextInput, Pressable } from 'react-native';
 import { useTheme, space } from '../theme';
 import { common } from '../ui';
-import { balances, fmt, netWorth } from '../finance';
+import { balances, fmt, netWorth, liabilities } from '../finance';
 import { assetsList, updateAssetValue } from '../db';
 import { CardsPanel } from './CardsPanel';
 import { SubsPanel } from './SubsPanel';
+import { LoansPanel } from './LoansPanel';
 
 const ICON = { bank: 'Banka', cash: 'Nakit', meal: 'Yemek Kartı', saving: 'Birikim' };
 
@@ -13,12 +14,12 @@ function WalletsPanel({ tick, onAdd, onChange }) {
   const { c } = useTheme(); const s = common(c);
   const [d, setD] = useState(null);
   const [vals, setVals] = useState({});
-  useEffect(() => setD({ bal: balances(), assets: assetsList(), nw: netWorth() }), [tick]);
+  useEffect(() => setD({ bal: balances(), assets: assetsList(), nw: netWorth(), debt: liabilities() }), [tick]);
   if (!d) return null;
   const toNum = (v) => parseFloat(String(v).replace(/\./g, '').replace(',', '.')) || 0;
   return (
     <View>
-      <View style={s.card}><Text style={s.muted}>Toplam Net Varlık</Text><Text style={[s.amount, { fontSize: 28 }]}>{fmt(d.nw)}</Text></View>
+      <View style={s.card}><Text style={s.muted}>Toplam Net Varlık</Text><Text style={[s.amount, { fontSize: 28 }]}>{fmt(d.nw)}</Text>{d.debt > 0 && <Text style={s.caption}>Borçlar düşüldü: {fmt(d.debt)}</Text>}</View>
       {['bank', 'cash', 'meal'].map((id) => (
         <View key={id} style={[s.card, s.row]}>
           <View><Text style={s.muted}>{ICON[id]}</Text><Text style={s.amount}>{fmt(d.bal[id].balance)}</Text></View>
@@ -60,15 +61,16 @@ export default function WalletsScreen(props) {
   return (
     <ScrollView style={s.root} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <Text style={s.title}>Cüzdanlar</Text>
-      <View style={{ flexDirection: 'row', gap: space.sm, marginBottom: space.lg }}>
-        {[['wallets', 'Cüzdanlar'], ['cards', 'Kartlar'], ['subs', 'Abonelikler']].map(([id, l]) => (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg }}>
+        {[['wallets', 'Cüzdanlar'], ['cards', 'Kartlar'], ['loans', 'Krediler'], ['subs', 'Abonelikler']].map(([id, l]) => (
           <Pressable key={id} onPress={() => setSub(id)} style={[s.chip, sub === id && { backgroundColor: c.income }]}>
             <Text style={[s.text, sub === id && { color: '#0F1626' }]}>{l}</Text>
           </Pressable>
         ))}
       </View>
       {sub === 'wallets' && <WalletsPanel {...props} />}
-      {sub === 'cards' && <CardsPanel tick={props.tick} onChange={props.onChange} />}
+      {sub === 'cards' && <CardsPanel tick={props.tick} onChange={props.onChange} onAdd={props.onAdd} />}
+      {sub === 'loans' && <LoansPanel tick={props.tick} onChange={props.onChange} />}
       {sub === 'subs' && <SubsPanel tick={props.tick} onChange={props.onChange} />}
     </ScrollView>
   );

@@ -20,15 +20,15 @@ function findAmount(t) {
 const CATS = [
   ['Kahve', /kahve|starbucks|latte|çay/],
   ['Market', /market|migros|bim\b|a101|şok\b|carrefour|manav|bakkal/],
-  ['Ulaşım', /taksi|otobüs|metro|benzin|akbil|otopark|köprü|ulaşım|marmaray|vapur/],
-  ['Fatura', /fatura|elektrik|doğalgaz|internet|aidat|kira|telefon/],
+  ['Ulaşım', /taksi(?!t)|otobüs|metro|benzin|akbil|otopark|köprü|ulaşım|marmaray|vapur/],
+  ['Fatura', /fatura|elektrik|doğalgaz|internet|aidat|kira/],
   ['Eğlence', /sinema|oyun|netflix|spotify|konser|bar\b|eğlence/],
   ['Yemek', /yemek|restoran|lokanta|akşam|öğle|kahvaltı|döner|pizza|burger|yemeksepeti|getir/],
 ];
 
 export function parseEntry(input) {
   const t = lower(input || '');
-  const out = { kind: 'expense', amount: null, from: 'bank', to: 'cash', category: 'Diğer', dayOffset: 0, unit: null, qty: null };
+  const out = { kind: 'expense', amount: null, from: 'bank', to: 'cash', category: 'Diğer', dayOffset: 0, unit: null, qty: null, card: false, months: 1 };
   if (/evvelsi|önceki gün|2 gün önce/.test(t)) out.dayOffset = 2;
   else if (/\bdün\b/.test(t)) out.dayOffset = 1;
 
@@ -36,7 +36,10 @@ export function parseEntry(input) {
   const meal = /yemek kart|multinet|sodexo|pluxee|ticket|setcard|tokenflex|metropol/.test(t);
   const cash = /nakit|elden|cebimden|bozuk/.test(t);
 
-  const unit = /gram altın|altın/.test(t) ? 'GRAM_ALTIN' : /dolar|usd/.test(t) ? 'USD' : /euro|eur\b/.test(t) ? 'EUR' : /fon\b/.test(t) ? 'FON' : null;
+  const credit = !meal && /kredi\s*kart|\bkk\b|kartla|kartıyla/.test(t);
+  const tk = t.match(/(\d+)\s*taksit/);
+  if (tk) out.months = Math.min(36, parseInt(tk[1], 10));
+  const unit = /gram altın|altın/.test(t) ? 'GRAM_ALTIN' : /dolar|usd/.test(t) ? 'USD' : /euro|eur\b/.test(t) ? 'EUR' : /(^|\s)fon(\s|$)/.test(t) ? 'FON' : null;
 
   if (/(bankaya|hesaba)\s*(yatırdım|yatırıldı)/.test(t)) {
     out.kind = 'transfer'; out.from = 'cash'; out.to = 'bank'; out.amount = num;
@@ -49,7 +52,7 @@ export function parseEntry(input) {
     out.kind = 'income'; out.amount = num; out.from = meal ? 'meal' : cash ? 'cash' : 'bank';
     out.category = /maaş/.test(t) ? 'Maaş' : meal ? 'Yemek kartı' : /iade|geri/.test(t) ? 'Geri ödeme' : 'Diğer';
   } else {
-    out.amount = num; out.from = meal ? 'meal' : cash ? 'cash' : 'bank';
+    out.amount = num; out.from = meal ? 'meal' : cash ? 'cash' : 'bank'; out.card = credit;
     for (const [name, re] of CATS) if (re.test(t)) { out.category = name; break; }
   }
   return out;

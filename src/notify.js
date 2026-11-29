@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
-import { cardsList, subsList, habitsList, hasForeignAssets } from './db';
-import { upcomingDues, fmt } from './finance';
+import { cardsList, subsList, habitsList, hasForeignAssets, loansList } from './db';
+import { upcomingDues, fmt, loanInfo } from './finance';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -43,6 +43,15 @@ export async function rescheduleAll() {
     for (let k = 0; k <= 3; k++) {
       const d = new Date(now.getFullYear(), now.getMonth() + k, sub.day);
       await sched('Yarın abonelik ödemesi', `${sub.name}: ${fmt(sub.amount)}`, at(minusDays(d, 1), 10));
+    }
+  }
+  // Banka kredisi taksiti: 1 gün önce
+  for (const l of loansList()) {
+    const i = loanInfo(l, now);
+    if (!i.next) continue;
+    for (let k = 0; k < Math.min(i.left, 3); k++) {
+      const d = new Date(i.next.getFullYear(), i.next.getMonth() + k, l.pay_day);
+      await sched('Yarın kredi taksiti', `${l.name}: ${fmt(l.monthly)}`, at(minusDays(d, 1), 10));
     }
   }
   // Ay sonu: TL dışı birikim varsa güncel değer sor

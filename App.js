@@ -52,7 +52,7 @@ function Splash({ onDone }) {
   );
 }
 
-function Shell() {
+function Shell({ onReset }) {
   const { c, name } = useTheme();
   const insets = useSafeAreaInsets();
   const [splash, setSplash] = useState(true);
@@ -90,10 +90,10 @@ function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      {tab === 'home' && <HomeScreen tick={tick} onAdd={openAdd} onSim={() => setSimOpen(true)} />}
+      {tab === 'home' && <HomeScreen tick={tick} onAdd={openAdd} onSim={() => setSimOpen(true)} onChanged={refresh} />}
       {tab === 'reports' && <ReportsScreen tick={tick} />}
       {tab === 'wallets' && <WalletsScreen tick={tick} onAdd={openAdd} onChange={refresh} />}
-      {tab === 'settings' && <SettingsScreen onChange={refresh} />}
+      {tab === 'settings' && <SettingsScreen onChange={refresh} onReset={onReset} />}
       <SimModal visible={simOpen} onClose={() => setSimOpen(false)} />
       <AddModal visible={addOpen} preset={preset} onClose={() => setAddOpen(false)} onSaved={refresh} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: c.surface, paddingBottom: insets.bottom + 8, paddingTop: 8 }}>
@@ -112,6 +112,7 @@ function Shell() {
 
 export default function App() {
   const [dbState, setDbState] = useState({ ready: false, error: null });
+  const [epoch, setEpoch] = useState(0);
   useEffect(() => {
     try { initDb(); setDbState({ ready: true, error: null }); }
     catch (e) { setDbState({ ready: false, error: String(e?.stack || e) }); }
@@ -124,7 +125,7 @@ export default function App() {
   if (!fontsOk || !dbState.ready) return null;
   return (
     <ErrorBoundary>
-      <SafeAreaProvider><ThemeProvider><Shell /></ThemeProvider></SafeAreaProvider>
+      <SafeAreaProvider><ThemeProvider><Shell key={epoch} onReset={() => setEpoch((e) => e + 1)} /></ThemeProvider></SafeAreaProvider>
     </ErrorBoundary>
   );
 }
