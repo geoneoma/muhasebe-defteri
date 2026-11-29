@@ -12,6 +12,7 @@ import ReportsScreen from './src/screens/ReportsScreen';
 import WalletsScreen from './src/screens/WalletsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SimModal from './src/screens/SimModal';
+import ReceiptModal from './src/screens/ReceiptModal';
 import * as Notifications from 'expo-notifications';
 import { setupNotifications, rescheduleAll } from './src/notify';
 import { addTx, templateById, getSetting, setSetting } from './src/db';
@@ -61,6 +62,7 @@ function Shell({ onReset }) {
   const [tab, setTab] = useState('home');
   const [tick, setTick] = useState(0);
   const [simOpen, setSimOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const refresh = () => { setTick((t) => t + 1); rescheduleAll().catch(() => {}); };
   useEffect(() => {
     setupNotifications().then(rescheduleAll).catch(() => {});
@@ -90,10 +92,11 @@ function Shell({ onReset }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      {tab === 'home' && <HomeScreen tick={tick} onAdd={openAdd} onSim={() => setSimOpen(true)} onChanged={refresh} />}
+      {tab === 'home' && <HomeScreen tick={tick} onAdd={openAdd} onSim={() => setSimOpen(true)} onScan={() => setScanOpen(true)} onChanged={refresh} />}
       {tab === 'reports' && <ReportsScreen tick={tick} />}
       {tab === 'wallets' && <WalletsScreen tick={tick} onAdd={openAdd} onChange={refresh} />}
       {tab === 'settings' && <SettingsScreen onChange={refresh} onReset={onReset} />}
+      <ReceiptModal visible={scanOpen} onClose={() => setScanOpen(false)} onSaved={refresh} />
       <SimModal visible={simOpen} onClose={() => setSimOpen(false)} />
       <AddModal visible={addOpen} preset={preset} onClose={() => setAddOpen(false)} onSaved={refresh} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: c.surface, paddingBottom: insets.bottom + 8, paddingTop: 8 }}>

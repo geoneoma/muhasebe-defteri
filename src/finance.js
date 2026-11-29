@@ -1,4 +1,4 @@
-import { wallets, savingTotal, getSetting, cardsList, installmentsOf, cycleSpend, loansList } from './db';
+import { wallets, savingTotal, getSetting, cardsList, installmentsOf, cycleSpend, loansList, ledgerTotals } from './db';
 
 export const fmt = (n) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' ₺';
 export const fmtDate = (d) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
@@ -31,10 +31,11 @@ export function loanInfo(l, now = new Date()) {
 export function liabilities() {
   const cards = cardsList().reduce((s, k) => s + (k.debt || 0), 0);
   const loans = loansList().reduce((s, l) => s + loanInfo(l).remainingDebt, 0);
-  return cards + loans;
+  return cards + loans + ledgerTotals().payable;
 }
+export const receivables = () => ledgerTotals().receivable;
 // Net varlık = cüzdanlar toplamı − kredi kartı borcu − kalan kredi borcu
-export const netWorth = () => Object.values(balances()).reduce((s, w) => s + w.balance, 0) - liabilities();
+export const netWorth = () => Object.values(balances()).reduce((s, w) => s + w.balance, 0) - liabilities() + receivables();
 
 // ---- Dönem ve limit ----
 export function periodInfo(now = new Date()) {
@@ -123,6 +124,7 @@ export function mealDaily() {
 }
 
 export const walletLabel = (id, cards = []) => {
+  if (!id) return 'Borç';
   if (String(id).startsWith('card:')) return cards.find((k) => `card:${k.id}` === id)?.name || 'Kredi Kartı';
   return { bank: 'Banka', cash: 'Nakit', meal: 'Yemek Kartı', saving: 'Birikim' }[id] || id;
 };

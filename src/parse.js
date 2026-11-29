@@ -57,3 +57,10 @@ export function parseEntry(input) {
   }
   return out;
 }
+
+export function guessCategory(text) {
+  // Hem Türkçe hem düz küçültme dene: 'MIGROS' -> 'mıgros' (tr) / 'migros' (düz)
+  const variants = [lower(text || ''), String(text || '').toLowerCase()];
+  for (const [name, re] of CATS) if (variants.some((v) => re.test(v))) return name;
+  return 'Diğer';
+}

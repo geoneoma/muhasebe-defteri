@@ -31,11 +31,15 @@ export function initDb() {
       id INTEGER PRIMARY KEY AUTOINCREMENT, template_id INTEGER, hour INTEGER, minute INTEGER);
     CREATE TABLE IF NOT EXISTS loans(
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, monthly REAL, rem0 INTEGER, start_ts INTEGER, pay_day INTEGER);
+    CREATE TABLE IF NOT EXISTS ledger(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, amount REAL, dir TEXT, note TEXT, ts INTEGER, settled INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
   `);
   addCol('transactions', 'inst_id', 'INTEGER');
   addCol('transactions', 'asset_id', 'INTEGER');
   addCol('transactions', 'asset_qty', 'REAL');
+  addCol('transactions', 'ledger_id', 'INTEGER');
+  addCol('templates', 'sort', 'INTEGER DEFAULT 0');
   addCol('cards', 'debt', 'REAL DEFAULT 0');
   addCol('cards', 'limit_amt', 'REAL DEFAULT 0');
 
@@ -54,7 +58,7 @@ export function initDb() {
 // Her şeyi sil ve sıfırdan başlat
 export function resetAll() {
   ['wallets', 'transactions', 'assets', 'asset_snapshots', 'templates', 'cards', 'installments',
-    'subscriptions', 'habits', 'loans', 'settings'].forEach((t) => db.execSync(`DROP TABLE IF EXISTS ${t}`));
+    'subscriptions', 'habits', 'loans', 'ledger', 'settings'].forEach((t) => db.execSync(`DROP TABLE IF EXISTS ${t}`));
   initDb();
 }
 
@@ -109,6 +113,10 @@ export function deleteTx(id) {
     if (t.kind === 'expense') bump(t.wallet_id, t.amount);
     else if (t.kind === 'income') bump(t.wallet_id, -t.amount);
     else if (t.kind === 'adjust') bump(t.wallet_id, -t.amount);
+    else if (t.kind === 'lend') { bump(t.wallet_id, t.amount); if (t.ledger_id) db.runSync('DELETE FROM ledger WHERE id=?', [t.ledger_id]); }
+    else if (t.kind === 'borrow') { if (t.ledger_id) db.runSync('DELETE FROM ledger WHERE id=?', [t.ledger_id]); }
+    else if (t.kind === 'settle_in') { bump(t.wallet_id, -t.amount); if (t.ledger_id) db.runSync('UPDATE ledger SET settled=0 WHERE id=?', [t.ledger_id]); }
+    else if (t.kind === 'settle_out') { bump(t.wallet_id, t.amount); if (t.ledger_id) db.runSync('UPDATE ledger SET settled=0 WHERE id=?', [t.ledger_id]); }
     else if (t.kind === 'transfer') {
       bump(t.wallet_id, t.amount);
       if (t.to_wallet_id === 'saving') {
@@ -196,10 +204,20 @@ export function noSpendStreak() {
 }
 
 // Hızlı şablonlar
-export const templates = () => db.getAllSync('SELECT * FROM templates ORDER BY id');
+export const templates = () => db.getAllSync('SELECT * FROM templates ORDER BY sort, id');
 export const templateById = (id) => db.getFirstSync('SELECT * FROM templates WHERE id=?', [id]);
-export const addTemplate = (label, amount, wallet_id, icon) =>
-  db.runSync('INSERT INTO templates(label,amount,wallet_id,category,icon) VALUES(?,?,?,?,?)', [label, amount, wallet_id, label, icon]);
+export const addTemplate = (label, amount, wallet_id, icon) => {
+  const mx = db.getFirstSync('SELECT COALESCE(MAX(sort),0) AS m FROM templates').m;
+  db.runSync('INSERT INTO templates(label,amount,wallet_id,category,icon,sort) VALUES(?,?,?,?,?,?)', [label, amount, wallet_id, label, icon, mx + 1]);
+};
+// Hızlı butonu bir basamak yukarı (-1) / aşağı (+1) taşı
+export function moveTemplate(id, dir) {
+  const list = templates();
+  const i = list.findIndex((t) => t.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  db.withTransactionSync(() => list.forEach((t, k) => db.runSync('UPDATE templates SET sort=? WHERE id=?', [k, t.id])));
+}
 export const updateTemplate = (id, label, amount, wallet_id, icon) =>
   db.runSync('UPDATE templates SET label=?, amount=?, wallet_id=?, icon=? WHERE id=?', [label, amount, wallet_id, icon, id]);
 
@@ -210,7 +228,7 @@ export const addCard = (name, cut, due, limit = 0) =>
 export const installmentsOf = (cardId) => db.getAllSync('SELECT * FROM installments WHERE card_id=? ORDER BY id DESC', [cardId]);
 // Dönem içinde (son kesimden sonra) yapılan peşin kart harcamaları — sonraki ekstreye girer
 export const cycleSpend = (cardId, sinceTs) =>
-  db.getFirstSync("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE wallet_id=? AND kind='expense' AND inst_id IS NULL AND ts>?", [`card:${cardId}`, sinceTs]).s;
+  db.getFirstSync("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE wallet_id=? AND kind IN ('expense','lend') AND inst_id IS NULL AND ts>?", [`card:${cardId}`, sinceTs]).s;
 export const subsList = () => db.getAllSync('SELECT * FROM subscriptions ORDER BY day');
 export const addSub = (name, amount, day) => db.runSync('INSERT INTO subscriptions(name,amount,day) VALUES(?,?,?)', [name, amount, day]);
 export const habitsList = () => db.getAllSync('SELECT h.*, t.label, t.amount, t.category FROM habits h LEFT JOIN templates t ON t.id=h.template_id ORDER BY h.hour,h.minute');
@@ -218,5 +236,58 @@ export const addHabit = (tid, h, m) => db.runSync('INSERT INTO habits(template_i
 export const loansList = () => db.getAllSync('SELECT * FROM loans ORDER BY id');
 export const addLoan = (name, monthly, rem0, pay_day) =>
   db.runSync('INSERT INTO loans(name,monthly,rem0,start_ts,pay_day) VALUES(?,?,?,?,?)', [name, monthly, rem0, Date.now(), pay_day]);
-const DEL = ['cards', 'installments', 'subscriptions', 'habits', 'loans', 'templates'];
+const DEL = ['ledger', 'cards', 'installments', 'subscriptions', 'habits', 'loans', 'templates'];
 export const delRow = (table, id) => { if (DEL.includes(table)) db.runSync(`DELETE FROM ${table} WHERE id=?`, [id]); };
+
+// ---- Fiş kaydı (parçalı ödeme) ve alacak/borç defteri ----
+export const ledgerList = () => db.getAllSync('SELECT * FROM ledger WHERE settled=0 ORDER BY ts DESC');
+export function ledgerTotals() {
+  const r = db.getAllSync('SELECT dir, COALESCE(SUM(amount),0) AS s FROM ledger WHERE settled=0 GROUP BY dir');
+  return { receivable: r.find((x) => x.dir === 'in')?.s || 0, payable: r.find((x) => x.dir === 'out')?.s || 0 };
+}
+export const addLedger = (person, amount, dir, note = '') =>
+  db.runSync('INSERT INTO ledger(person,amount,dir,note,ts,settled) VALUES(?,?,?,?,?,0)', [person, amount, dir, note, Date.now()]);
+export const removeLedger = (id) => db.runSync('DELETE FROM ledger WHERE id=?', [id]);
+export function settleLedger(id, wallet_id) {
+  const e = db.getFirstSync('SELECT * FROM ledger WHERE id=?', [id]);
+  if (!e || e.settled) return;
+  db.withTransactionSync(() => {
+    const inbound = e.dir === 'in';
+    db.runSync('INSERT INTO transactions(ts,kind,amount,wallet_id,category,note,ledger_id) VALUES(?,?,?,?,?,?,?)',
+      [Date.now(), inbound ? 'settle_in' : 'settle_out', e.amount, wallet_id, inbound ? 'Alacak tahsilatı' : 'Borç ödemesi', e.person, id]);
+    bump(wallet_id, inbound ? e.amount : -e.amount);
+    db.runSync('UPDATE ledger SET settled=1 WHERE id=?', [id]);
+  });
+}
+
+// Fiş: benim payım gider olarak yazılır.
+// remMode: 'ignore' kalanı yok say (cüzdandan sadece payım düşer)
+//          'in'     kalanı da ben ödedim, kişi bana borçlu (cüzdandan fişin tamamı düşer, kalan alacak)
+//          'out'    kalan kısmı başkası ödedi, ona borçluyum (cüzdandan sadece payım düşer, kalan borç)
+export function addReceipt({ share, total, walletId, months = 1, category, note, ts, remMode, person }) {
+  const rest = Math.max(0, total - share);
+  const isCard = String(walletId).startsWith('card:');
+  const cardId = isCard ? parseInt(walletId.slice(5), 10) : null;
+  db.withTransactionSync(() => {
+    if (share > 0) {
+      let instId = null;
+      if (isCard && months > 1) {
+        instId = db.runSync('INSERT INTO installments(card_id,title,total,months,start_ts) VALUES(?,?,?,?,?)',
+          [cardId, note || category, share, months, ts]).lastInsertRowId;
+      }
+      db.runSync('INSERT INTO transactions(ts,kind,amount,wallet_id,category,note,inst_id) VALUES(?,?,?,?,?,?,?)',
+        [ts, 'expense', share, walletId, category, isCard && months > 1 ? `${months} taksit · ${note}` : note, instId]);
+      bump(walletId, -share);
+    }
+    if (rest > 0 && remMode === 'in') {
+      const lid = db.runSync('INSERT INTO ledger(person,amount,dir,note,ts,settled) VALUES(?,?,?,?,?,0)', [person || 'Kişi', rest, 'in', note, ts]).lastInsertRowId;
+      db.runSync('INSERT INTO transactions(ts,kind,amount,wallet_id,category,note,ledger_id) VALUES(?,?,?,?,?,?,?)',
+        [ts, 'lend', rest, walletId, 'Alacak', `${person || 'Kişi'} · ${note}`, lid]);
+      bump(walletId, -rest);
+    } else if (rest > 0 && remMode === 'out') {
+      const lid = db.runSync('INSERT INTO ledger(person,amount,dir,note,ts,settled) VALUES(?,?,?,?,?,0)', [person || 'Kişi', rest, 'out', note, ts]).lastInsertRowId;
+      db.runSync('INSERT INTO transactions(ts,kind,amount,wallet_id,category,note,ledger_id) VALUES(?,?,?,?,?,?,?)',
+        [ts, 'borrow', rest, null, 'Borç', `${person || 'Kişi'} · ${note}`, lid]);
+    }
+  });
+}

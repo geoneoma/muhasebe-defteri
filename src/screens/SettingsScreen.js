@@ -3,7 +3,8 @@ import { View, Text, ScrollView, TextInput, Pressable, Alert } from 'react-nativ
 import Icon from '../Icon';
 import { useTheme, space } from '../theme';
 import { common } from '../ui';
-import { getSetting, setSetting, habitsList, addHabit, delRow, templates, addTemplate, updateTemplate, resetAll } from '../db';
+import { getSetting, setSetting, habitsList, addHabit, delRow, templates, addTemplate, updateTemplate, moveTemplate, resetAll } from '../db';
+import LayoutEditor from './LayoutEditor';
 
 const ICONS = ['coffee', 'bus', 'silverware-fork-knife', 'cart', 'taxi', 'gas-station', 'cellphone', 'movie', 'shopping', 'food', 'beer', 'pill'];
 const WALLETS = [['bank', 'Banka'], ['cash', 'Nakit'], ['meal', 'Yemek kartı']];
@@ -45,6 +46,10 @@ function TemplateRow({ t, onSaved }) {
       </View>
       <View style={[s.row, { gap: space.sm, marginTop: space.md }]}>
         <Pressable style={[s.btn, { flex: 1 }]} onPress={save}><Text style={s.btnText}>{ok ? 'Kaydedildi ✓' : t ? 'Kaydet' : 'Ekle'}</Text></Pressable>
+        {t && (<>
+          <Pressable style={[s.chip, { justifyContent: 'center', paddingHorizontal: 14 }]} onPress={() => { moveTemplate(t.id, -1); onSaved(); }}><Text style={s.text}>↑</Text></Pressable>
+          <Pressable style={[s.chip, { justifyContent: 'center', paddingHorizontal: 14 }]} onPress={() => { moveTemplate(t.id, 1); onSaved(); }}><Text style={s.text}>↓</Text></Pressable>
+        </>)}
         {t && (
           <Pressable style={[s.chip, { justifyContent: 'center' }]} onPress={() => Alert.alert('Buton silinsin mi?', t.label, [
             { text: 'Vazgeç', style: 'cancel' }, { text: 'Sil', style: 'destructive', onPress: () => { delRow('templates', t.id); onSaved(); } }])}>
@@ -96,8 +101,11 @@ export default function SettingsScreen({ onChange, onReset }) {
         ))}
       </View>
 
+      <Text style={[s.text, { marginTop: space.xl, marginBottom: space.sm }]}>Ana sayfa kutucukları</Text>
+      <LayoutEditor onChange={onChange} />
+
       <Text style={[s.text, { marginTop: space.xl, marginBottom: space.sm }]}>Hızlı ekle butonları</Text>
-      <Text style={[s.caption, { marginBottom: space.md }]}>Ad, tutar ve simgeyi istediğin gibi değiştir; yeni buton ekle veya sil.</Text>
+      <Text style={[s.caption, { marginBottom: space.md }]}>Ad, tutar ve simgeyi değiştir, ↑ ↓ ile sırasını ayarla; yeni buton ekle veya sil.</Text>
       {tpls.map((t) => <TemplateRow key={`${t.id}-${tplTick}`} t={t} onSaved={() => { setTplTick((x) => x + 1); onChange(); }} />)}
       <Text style={[s.caption, { marginBottom: space.sm }]}>Yeni buton</Text>
       <TemplateRow key={`new-${tplTick}`} t={null} onSaved={() => { setTplTick((x) => x + 1); onChange(); }} />

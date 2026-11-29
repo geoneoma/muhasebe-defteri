@@ -7,6 +7,7 @@ import { assetsList, updateAssetValue } from '../db';
 import { CardsPanel } from './CardsPanel';
 import { SubsPanel } from './SubsPanel';
 import { LoansPanel } from './LoansPanel';
+import { LedgerPanel } from './LedgerPanel';
 
 const ICON = { bank: 'Banka', cash: 'Nakit', meal: 'Yemek Kartı', saving: 'Birikim' };
 
@@ -62,7 +63,7 @@ export default function WalletsScreen(props) {
     <ScrollView style={s.root} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <Text style={s.title}>Cüzdanlar</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg }}>
-        {[['wallets', 'Cüzdanlar'], ['cards', 'Kartlar'], ['loans', 'Krediler'], ['subs', 'Abonelikler']].map(([id, l]) => (
+        {[['wallets', 'Cüzdanlar'], ['cards', 'Kartlar'], ['loans', 'Krediler'], ['ledger', 'Alacak/Borç'], ['subs', 'Abonelikler']].map(([id, l]) => (
           <Pressable key={id} onPress={() => setSub(id)} style={[s.chip, sub === id && { backgroundColor: c.income }]}>
             <Text style={[s.text, sub === id && { color: '#0F1626' }]}>{l}</Text>
           </Pressable>
@@ -70,6 +71,7 @@ export default function WalletsScreen(props) {
       </View>
       {sub === 'wallets' && <WalletsPanel {...props} />}
       {sub === 'cards' && <CardsPanel tick={props.tick} onChange={props.onChange} onAdd={props.onAdd} />}
+      {sub === 'ledger' && <LedgerPanel tick={props.tick} onChange={props.onChange} />}
       {sub === 'loans' && <LoansPanel tick={props.tick} onChange={props.onChange} />}
       {sub === 'subs' && <SubsPanel tick={props.tick} onChange={props.onChange} />}
     </ScrollView>
