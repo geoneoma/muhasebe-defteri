@@ -20,7 +20,10 @@
       "permissions": [
         "POST_NOTIFICATIONS",
         "RECORD_AUDIO",
-        "CAMERA"
+        "CAMERA",
+        "SCHEDULE_EXACT_ALARM",
+        "USE_EXACT_ALARM",
+        "RECEIVE_BOOT_COMPLETED"
       ]
     },
     "plugins": [
