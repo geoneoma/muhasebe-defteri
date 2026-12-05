@@ -2,51 +2,68 @@
   "expo": {
     "name": "Muhasebe Defteri",
     "slug": "muhasebe-defteri",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0F1626"
-    },
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
     "android": {
-      "package": "com.arda.muhasebedefteri",
+      "package": "com.muhasebedefteri.app",
+      "versionCode": 2,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#0F1626"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B101B"
       },
-      "permissions": [
-        "POST_NOTIFICATIONS",
-        "RECORD_AUDIO",
-        "CAMERA",
-        "SCHEDULE_EXACT_ALARM",
-        "USE_EXACT_ALARM",
-        "RECEIVE_BOOT_COMPLETED"
-      ]
+      "softwareKeyboardLayoutMode": "pan"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 156,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B101B",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0B101B"
+          }
+        }
+      ],
       [
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/PlusJakartaSans_400Regular.ttf",
-            "./assets/fonts/PlusJakartaSans_500Medium.ttf",
-            "./assets/fonts/PlusJakartaSans_700Bold.ttf",
-            "./assets/fonts/PlusJakartaSans_800ExtraBold.ttf",
-            "./assets/fonts/material-community.ttf"
+            "./assets/fonts/PlusJakartaSans-Regular.ttf",
+            "./assets/fonts/PlusJakartaSans-Medium.ttf",
+            "./assets/fonts/PlusJakartaSans-SemiBold.ttf",
+            "./assets/fonts/PlusJakartaSans-Bold.ttf",
+            "./assets/fonts/PlusJakartaSans-ExtraBold.ttf",
+            "./assets/fonts/MaterialCommunityIcons.ttf"
           ]
         }
       ],
       "expo-sqlite",
       [
-        "expo-image-picker",
+        "expo-notifications",
         {
-          "photosPermission": "Fişleri okumak için fotoğraflara erişim",
-          "cameraPermission": "Fişi çekmek için kamera"
+          "icon": "./assets/notification-icon.png",
+          "color": "#10B981",
+          "defaultChannel": "muhasebe-reminders"
         }
-      ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "buildToolsVersion": "35.0.0",
+            "enableProguardInReleaseBuilds": false
+          }
+        }
+      ],
+      "./plugins/withAndroidRingerMode"
     ]
   }
 }
