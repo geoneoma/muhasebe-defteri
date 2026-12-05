@@ -201,12 +201,16 @@ export function FinanceProvider({ children }) {
     loadData({ silent: true });
   }, [loadData]);
 
-  // Trigger silent RPG bridge sync once on initial app load
+  // Trigger silent RPG bridge sync once shortly after initial app load
   useEffect(() => {
     if (!loading && !hasStartupBridgeSyncedRef.current) {
       hasStartupBridgeSyncedRef.current = true;
-      fireSilentRpgSync();
+      const timer = setTimeout(() => {
+        fireSilentRpgSync();
+      }, 1500);
+      return () => clearTimeout(timer);
     }
+    return undefined;
   }, [loading, fireSilentRpgSync]);
 
   const refreshData = useCallback(async () => {
