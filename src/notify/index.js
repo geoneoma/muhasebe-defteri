@@ -56,7 +56,7 @@ export async function ensureNotificationSetup({ requestPermission = false } = {}
         identifier: ACTION_HABIT_YES,
         buttonTitle: 'Evet, kaydettim',
         options: {
-          opensAppToForeground: false,
+          opensAppToForeground: true,
         },
       },
       {
@@ -181,37 +181,84 @@ export async function sendTestHabitNotification() {
   }
 }
 
+const handledResponseKeys = new Set();
+
 export function subscribeNotificationResponses({
   onHabitYes,
   onHabitNo,
+  onHabitPrompt,
   onNavigateWallets,
   onNavigatePlan,
 } = {}) {
+  let active = true;
+
+  const handleResponse = (response) => {
+    if (!response) return;
+
+    const notificationId = response.notification?.request?.identifier || '';
+    const actionId = response.actionIdentifier || '';
+    const kind = response.notification?.request?.content?.data?.kind;
+    const notifDate = response.notification?.date || '';
+    const dedupKey = `${notificationId}:${actionId}:${notifDate}`;
+
+    if (handledResponseKeys.has(dedupKey)) {
+      return;
+    }
+    if (handledResponseKeys.size > 50) {
+      handledResponseKeys.clear();
+    }
+    handledResponseKeys.add(dedupKey);
+
+    if (notificationId) {
+      Notifications.dismissNotificationAsync(notificationId).catch(() => {});
+    }
+    if (typeof Notifications.clearLastNotificationResponseAsync === 'function') {
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    }
+
+    if (actionId === ACTION_HABIT_YES) {
+      onHabitYes?.();
+      return;
+    }
+    if (actionId === ACTION_HABIT_NO) {
+      onHabitNo?.();
+      return;
+    }
+
+    if (kind === 'habit_daily') {
+      onHabitPrompt?.();
+      return;
+    }
+
+    if (kind === 'month_end_savings') {
+      onNavigateWallets?.();
+    } else if (
+      kind === 'card_due' ||
+      kind === 'sub_due' ||
+      kind === 'loan_due'
+    ) {
+      onNavigatePlan?.();
+    }
+  };
+
+  Notifications.getLastNotificationResponseAsync()
+    .then((lastResponse) => {
+      if (active && lastResponse) {
+        handleResponse(lastResponse);
+      }
+    })
+    .catch(() => {});
+
   const subscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
-      const actionId = response.actionIdentifier;
-      const kind = response.notification?.request?.content?.data?.kind;
-
-      if (actionId === ACTION_HABIT_YES) {
-        onHabitYes?.();
-        return;
-      }
-      if (actionId === ACTION_HABIT_NO) {
-        onHabitNo?.();
-        return;
-      }
-
-      if (kind === 'month_end_savings') {
-        onNavigateWallets?.();
-      } else if (
-        kind === 'card_due' ||
-        kind === 'sub_due' ||
-        kind === 'loan_due'
-      ) {
-        onNavigatePlan?.();
+      if (active && response) {
+        handleResponse(response);
       }
     }
   );
 
-  return () => subscription.remove();
+  return () => {
+    active = false;
+    subscription.remove();
+  };
 }

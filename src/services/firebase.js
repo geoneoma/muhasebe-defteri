@@ -1,18 +1,26 @@
 /**
- * Expo Metro inline env plugin requires static dot-notation access.
- * Uses zero external SDK dependencies so Hermes / RN New Architecture boots cleanly.
+ * Safely reads an environment variable via static dot-notation getter so
+ * babel-preset-expo can inline defined EXPO_PUBLIC_* values at build time,
+ * while preventing Hermes ReferenceError if global `process` is absent.
  */
+function readEnv(getter) {
+  try {
+    const val = getter();
+    return val ? String(val).trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 export const firebaseConfig = {
-  apiKey: String(process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '').trim(),
-  authDomain: String(process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || '').trim(),
-  projectId: String(process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || '').trim(),
-  storageBucket: String(
-    process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || ''
-  ).trim(),
-  messagingSenderId: String(
-    process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || ''
-  ).trim(),
-  appId: String(process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '').trim(),
+  apiKey: readEnv(() => process.env.EXPO_PUBLIC_FIREBASE_API_KEY),
+  authDomain: readEnv(() => process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN),
+  projectId: readEnv(() => process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID),
+  storageBucket: readEnv(() => process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: readEnv(
+    () => process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+  ),
+  appId: readEnv(() => process.env.EXPO_PUBLIC_FIREBASE_APP_ID),
 };
 
 /**

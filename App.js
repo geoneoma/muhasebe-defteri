@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   BackHandler,
   Pressable,
   StyleSheet,
@@ -67,6 +68,9 @@ function AppShell() {
   const [simVisible, setSimVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [quickPayButton, setQuickPayButton] = useState(null);
+  const hasOpenOverlayRef = useRef(false);
+  hasOpenOverlayRef.current =
+    settingsVisible || simVisible || Boolean(quickPayButton);
 
   const openAddModal = useCallback(
     (type = 'expense', walletId = null, draft = null) => {
@@ -116,24 +120,70 @@ function AppShell() {
     setScheduledNotifyCount,
   ]);
 
+  const handleHabitYes = useCallback(async () => {
+    try {
+      const res = await recordHabitYes();
+      if (res?.alreadyRecorded) {
+        Alert.alert(
+          'Bugün Zaten İşaretlendi',
+          `Bugünkü harcama kontrolün zaten kaydedilmişti. Seri: ${res.streak} gün.`
+        );
+      } else {
+        Alert.alert(
+          'Günlük Kontrol Tamamlandı',
+          `Harika! Bugünkü harcamaların onaylandı. Güncel seri: ${res?.streak || 1} gün.`
+        );
+      }
+    } catch {
+      // Sessiz geç.
+    }
+  }, [recordHabitYes]);
+
+  const handleHabitNo = useCallback(() => {
+    const wasOverlayOpen = hasOpenOverlayRef.current;
+    setSettingsVisible(false);
+    setSimVisible(false);
+    setQuickPayButton(null);
+    setActiveTab('home');
+    if (wasOverlayOpen) {
+      setTimeout(() => {
+        openAddModal('expense');
+      }, 220);
+    } else {
+      openAddModal('expense');
+    }
+  }, [openAddModal]);
+
   // Listen for notification taps and Evet/Hayır habit action buttons
   useEffect(() => {
     return subscribeNotificationResponses({
-      onHabitYes: () => {
-        recordHabitYes();
-      },
-      onHabitNo: () => {
-        setActiveTab('home');
-        openAddModal('expense');
+      onHabitYes: handleHabitYes,
+      onHabitNo: handleHabitNo,
+      onHabitPrompt: () => {
+        Alert.alert(
+          'Günlük Defter Kontrolü',
+          "Bugünkü harcamalarını Muhasebe Defteri'ne girdin mi?",
+          [
+            { text: 'Vazgeç', style: 'cancel' },
+            { text: 'Hayır, şimdi ekle', onPress: handleHabitNo },
+            { text: 'Evet, kaydettim', onPress: handleHabitYes },
+          ]
+        );
       },
       onNavigateWallets: () => {
+        setSettingsVisible(false);
+        setSimVisible(false);
+        setQuickPayButton(null);
         setActiveTab('wallets');
       },
       onNavigatePlan: () => {
+        setSettingsVisible(false);
+        setSimVisible(false);
+        setQuickPayButton(null);
         setActiveTab('plan');
       },
     });
-  }, [recordHabitYes, openAddModal]);
+  }, [handleHabitYes, handleHabitNo]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(

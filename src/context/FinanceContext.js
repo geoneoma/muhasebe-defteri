@@ -15,6 +15,7 @@ import {
   getAllSettings,
   getMonthlyStats,
   getRecentTransactions,
+  getSetting,
   getWallets,
   setSetting,
   updateWalletScope,
@@ -497,17 +498,28 @@ export function FinanceProvider({ children }) {
 
   const recordHabitYes = useCallback(async () => {
     const todayKey = toLocalDateKey(new Date().toISOString());
-    if (lastHabitYesDate === todayKey) {
-      return;
+    const [storedStreakRaw, storedLastDate] = await Promise.all([
+      getSetting('habit_streak', '0'),
+      getSetting('last_habit_yes_date', ''),
+    ]);
+    const storedStreak = parseInt(storedStreakRaw || '0', 10) || 0;
+
+    if (storedLastDate === todayKey) {
+      setHabitStreak(storedStreak);
+      setLastHabitYesDate(todayKey);
+      return { alreadyRecorded: true, streak: storedStreak };
     }
-    const nextStreak = habitStreak + 1;
+
+    const nextStreak = storedStreak + 1;
     setHabitStreak(nextStreak);
     setLastHabitYesDate(todayKey);
     await Promise.all([
       setSetting('habit_streak', nextStreak),
       setSetting('last_habit_yes_date', todayKey),
     ]);
-  }, [habitStreak, lastHabitYesDate]);
+    playFeedbackSound('success', soundEnabled).catch(() => {});
+    return { alreadyRecorded: false, streak: nextStreak };
+  }, [soundEnabled]);
 
   const resetAllData = useCallback(async () => {
     await resetAllAppData();
