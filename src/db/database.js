@@ -287,6 +287,7 @@ async function initializeSchema(db) {
       scope: 'shared',
       icon: 'bank-outline',
       colorKey: 'bank',
+      includeInNetWorth: 1,
       sortOrder: 1,
     },
     {
@@ -296,6 +297,7 @@ async function initializeSchema(db) {
       scope: 'shared',
       icon: 'cash',
       colorKey: 'cash',
+      includeInNetWorth: 1,
       sortOrder: 2,
     },
     {
@@ -305,6 +307,7 @@ async function initializeSchema(db) {
       scope: 'shared',
       icon: 'silverware-fork-knife',
       colorKey: 'mealCard',
+      includeInNetWorth: 0,
       sortOrder: 3,
     },
     {
@@ -314,6 +317,7 @@ async function initializeSchema(db) {
       scope: 'shared',
       icon: 'piggy-bank-outline',
       colorKey: 'savings',
+      includeInNetWorth: 1,
       sortOrder: 4,
     },
   ];
@@ -322,7 +326,7 @@ async function initializeSchema(db) {
     await db.runAsync(
       `INSERT OR IGNORE INTO wallets
         (slug, name, type, scope, balance_kurus, currency, icon, color_key, include_in_net_worth, sort_order)
-       VALUES (?, ?, ?, ?, 0, 'TRY', ?, ?, 1, ?)`,
+       VALUES (?, ?, ?, ?, 0, 'TRY', ?, ?, ?, ?)`,
       [
         wallet.slug,
         wallet.name,
@@ -330,19 +334,22 @@ async function initializeSchema(db) {
         wallet.scope,
         wallet.icon,
         wallet.colorKey,
+        wallet.includeInNetWorth,
         wallet.sortOrder,
       ]
     );
   }
+
+  await db.runAsync(
+    "UPDATE wallets SET include_in_net_worth = 0 WHERE slug = 'meal_card' OR type = 'meal_card'"
+  );
 
   const defaultSettings = [
     ['theme_mode', 'dark'],
     ['sound_enabled', '1'],
     ['hide_balances', '0'],
     ['notify_prefs', JSON.stringify(DEFAULT_NOTIFY_PREFS)],
-    ['habit_streak', '0'],
-    ['last_habit_yes_date', ''],
-    ['schema_version', '3'],
+    ['schema_version', '4'],
     ['monthly_budget_limit_kurus', '2500000'],
     ['savings_goal_kurus', '5000000'],
     ['quick_buttons_seeded', '0'],
@@ -357,7 +364,7 @@ async function initializeSchema(db) {
   }
 
   await db.runAsync(
-    "UPDATE app_settings SET value = '3' WHERE key = 'schema_version'"
+    "UPDATE app_settings SET value = '4' WHERE key = 'schema_version'"
   );
 
   const seededRow = await db.getFirstAsync(

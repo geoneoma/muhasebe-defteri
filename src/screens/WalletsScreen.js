@@ -16,6 +16,11 @@ import MoneyText from '../components/MoneyText';
 import TransactionRow from '../components/TransactionRow';
 import BalanceAdjustModal from '../components/BalanceAdjustModal';
 
+const isAssetWallet = (w) =>
+  Boolean(w?.include_in_net_worth) &&
+  w.slug !== 'meal_card' &&
+  w.type !== 'meal_card';
+
 export default function WalletsScreen({ onOpenAddModal }) {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -56,7 +61,10 @@ export default function WalletsScreen({ onOpenAddModal }) {
     return map;
   }, [wallets, transactions]);
 
-  const hasPersonalWallet = wallets.some((w) => w.scope === 'personal');
+  const hasPersonalWallet = wallets.some(
+    (w) => isAssetWallet(w) && w.scope === 'personal'
+  );
+  const assetWalletCount = wallets.filter(isAssetWallet).length;
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -111,7 +119,7 @@ export default function WalletsScreen({ onOpenAddModal }) {
                   TABULAR_STYLE,
                 ]}
               >
-                {wallets.length} Aktif Hesap
+                {assetWalletCount} Varlık Hesabı
               </Text>
             </View>
           </View>
@@ -159,8 +167,11 @@ export default function WalletsScreen({ onOpenAddModal }) {
         {/* Wallet Cards */}
         {wallets.map((wallet) => {
           const palette = getWalletColors(theme, wallet.color_key);
+          const includedInAssets = isAssetWallet(wallet);
           const shareRatio =
-            positiveAssetsKurus > 0 && wallet.balance_kurus > 0
+            includedInAssets &&
+            positiveAssetsKurus > 0 &&
+            wallet.balance_kurus > 0
               ? wallet.balance_kurus / positiveAssetsKurus
               : 0;
           const shareText = formatPercent(
@@ -209,36 +220,64 @@ export default function WalletsScreen({ onOpenAddModal }) {
                       >
                         {wallet.name}
                       </Text>
-                      <Pressable
-                        onPress={() => toggleWalletScope(wallet)}
-                        hitSlop={6}
-                        style={styles.scopeTap}
-                      >
-                        <View
-                          style={[
-                            styles.scopeBadge,
-                            { backgroundColor: c.surfaceElevated },
-                          ]}
+                      {includedInAssets ? (
+                        <Pressable
+                          onPress={() => toggleWalletScope(wallet)}
+                          hitSlop={6}
+                          style={styles.scopeTap}
                         >
-                          <Text
+                          <View
                             style={[
-                              styles.scopeBadgeText,
-                              { color: c.textSecondary },
+                              styles.scopeBadge,
+                              { backgroundColor: c.surfaceElevated },
                             ]}
                           >
-                            {wallet.scope === 'shared' ? 'Ortak' : 'Kişisel'}
+                            <Text
+                              style={[
+                                styles.scopeBadgeText,
+                                { color: c.textSecondary },
+                              ]}
+                            >
+                              {wallet.scope === 'shared' ? 'Ortak' : 'Kişisel'}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.shareLabel,
+                              { color: c.textMuted },
+                              TABULAR_STYLE,
+                            ]}
+                          >
+                            Pay: {shareText}
+                          </Text>
+                        </Pressable>
+                      ) : (
+                        <View style={styles.scopeTap}>
+                          <View
+                            style={[
+                              styles.scopeBadge,
+                              { backgroundColor: c.surfaceElevated },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.scopeBadgeText,
+                                { color: c.textSecondary },
+                              ]}
+                            >
+                              Varlık dışı
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.shareLabel,
+                              { color: c.textMuted },
+                            ]}
+                          >
+                            Toplam varlığa dahil değil
                           </Text>
                         </View>
-                        <Text
-                          style={[
-                            styles.shareLabel,
-                            { color: c.textMuted },
-                            TABULAR_STYLE,
-                          ]}
-                        >
-                          Pay: {shareText}
-                        </Text>
-                      </Pressable>
+                      )}
                     </View>
                   </View>
 
@@ -260,22 +299,24 @@ export default function WalletsScreen({ onOpenAddModal }) {
                 </View>
 
                 {/* Share Progress Bar */}
-                <View
-                  style={[
-                    styles.progressTrack,
-                    { backgroundColor: c.surfaceElevated },
-                  ]}
-                >
+                {includedInAssets ? (
                   <View
                     style={[
-                      styles.progressFill,
-                      {
-                        width: `${Math.min(100, Math.round(shareRatio * 100))}%`,
-                        backgroundColor: palette.color,
-                      },
+                      styles.progressTrack,
+                      { backgroundColor: c.surfaceElevated },
                     ]}
-                  />
-                </View>
+                  >
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.min(100, Math.round(shareRatio * 100))}%`,
+                          backgroundColor: palette.color,
+                        },
+                      ]}
+                    />
+                  </View>
+                ) : null}
 
                 {/* Action Row */}
                 <View style={styles.actionRow}>

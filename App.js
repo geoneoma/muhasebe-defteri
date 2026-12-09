@@ -55,7 +55,6 @@ function AppShell() {
     subscriptions,
     notifyPrefs,
     setScheduledNotifyCount,
-    recordHabitYes,
   } = useFinance();
 
   const [activeTab, setActiveTab] = useState('home');
@@ -120,25 +119,6 @@ function AppShell() {
     setScheduledNotifyCount,
   ]);
 
-  const handleHabitYes = useCallback(async () => {
-    try {
-      const res = await recordHabitYes();
-      if (res?.alreadyRecorded) {
-        Alert.alert(
-          'Bugün Zaten İşaretlendi',
-          `Bugünkü harcama kontrolün zaten kaydedilmişti. Seri: ${res.streak} gün.`
-        );
-      } else {
-        Alert.alert(
-          'Günlük Kontrol Tamamlandı',
-          `Harika! Bugünkü harcamaların onaylandı. Güncel seri: ${res?.streak || 1} gün.`
-        );
-      }
-    } catch {
-      // Sessiz geç.
-    }
-  }, [recordHabitYes]);
-
   const handleHabitNo = useCallback(() => {
     const wasOverlayOpen = hasOpenOverlayRef.current;
     setSettingsVisible(false);
@@ -157,16 +137,14 @@ function AppShell() {
   // Listen for notification taps and Evet/Hayır habit action buttons
   useEffect(() => {
     return subscribeNotificationResponses({
-      onHabitYes: handleHabitYes,
       onHabitNo: handleHabitNo,
       onHabitPrompt: () => {
         Alert.alert(
           'Günlük Defter Kontrolü',
           "Bugünkü harcamalarını Muhasebe Defteri'ne girdin mi?",
           [
-            { text: 'Vazgeç', style: 'cancel' },
+            { text: 'Evet, kaydettim', style: 'cancel' },
             { text: 'Hayır, şimdi ekle', onPress: handleHabitNo },
-            { text: 'Evet, kaydettim', onPress: handleHabitYes },
           ]
         );
       },
@@ -183,7 +161,7 @@ function AppShell() {
         setActiveTab('plan');
       },
     });
-  }, [handleHabitYes, handleHabitNo]);
+  }, [handleHabitNo]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(

@@ -15,7 +15,6 @@ import {
   getAllSettings,
   getMonthlyStats,
   getRecentTransactions,
-  getSetting,
   getWallets,
   setSetting,
   updateWalletScope,
@@ -44,7 +43,6 @@ import {
   toggleSubscriptionActive,
 } from '../db/stage2Repository';
 import { getCardPeriodSummary } from '../utils/billing';
-import { toLocalDateKey } from '../utils/format';
 import { playFeedbackSound } from '../utils/sound';
 import {
   DEFAULT_NOTIFY_PREFS,
@@ -82,8 +80,6 @@ export function FinanceProvider({ children }) {
 
   // Stage 3 state
   const [notifyPrefs, setNotifyPrefs] = useState(DEFAULT_NOTIFY_PREFS);
-  const [habitStreak, setHabitStreak] = useState(0);
-  const [lastHabitYesDate, setLastHabitYesDate] = useState('');
   const [scheduledNotifyCount, setScheduledNotifyCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
@@ -183,8 +179,6 @@ export function FinanceProvider({ children }) {
         parseInt(settingsMap.savings_goal_kurus || '5000000', 10) || 5000000
       );
       setNotifyPrefs(parseNotifyPrefs(settingsMap.notify_prefs));
-      setHabitStreak(parseInt(settingsMap.habit_streak || '0', 10) || 0);
-      setLastHabitYesDate(settingsMap.last_habit_yes_date || '');
       setRpgBridgeLastSyncAt(settingsMap[RPG_BRIDGE_LAST_SYNC_KEY] || '');
 
       setCreditCards(cardRows);
@@ -496,31 +490,6 @@ export function FinanceProvider({ children }) {
     [notifyPrefs]
   );
 
-  const recordHabitYes = useCallback(async () => {
-    const todayKey = toLocalDateKey(new Date().toISOString());
-    const [storedStreakRaw, storedLastDate] = await Promise.all([
-      getSetting('habit_streak', '0'),
-      getSetting('last_habit_yes_date', ''),
-    ]);
-    const storedStreak = parseInt(storedStreakRaw || '0', 10) || 0;
-
-    if (storedLastDate === todayKey) {
-      setHabitStreak(storedStreak);
-      setLastHabitYesDate(todayKey);
-      return { alreadyRecorded: true, streak: storedStreak };
-    }
-
-    const nextStreak = storedStreak + 1;
-    setHabitStreak(nextStreak);
-    setLastHabitYesDate(todayKey);
-    await Promise.all([
-      setSetting('habit_streak', nextStreak),
-      setSetting('last_habit_yes_date', todayKey),
-    ]);
-    playFeedbackSound('success', soundEnabled).catch(() => {});
-    return { alreadyRecorded: false, streak: nextStreak };
-  }, [soundEnabled]);
-
   const resetAllData = useCallback(async () => {
     await resetAllAppData();
     await cancelAllNotifications();
@@ -537,16 +506,20 @@ export function FinanceProvider({ children }) {
     let positiveAssetsKurus = 0;
 
     for (const w of wallets) {
-      if (w.include_in_net_worth) {
+      const isAssetWallet =
+        Boolean(w.include_in_net_worth) &&
+        w.slug !== 'meal_card' &&
+        w.type !== 'meal_card';
+      if (isAssetWallet) {
         totalNetWorthKurus += w.balance_kurus;
         if (w.scope === 'shared') {
           sharedNetWorthKurus += w.balance_kurus;
         } else {
           personalNetWorthKurus += w.balance_kurus;
         }
-      }
-      if (w.balance_kurus > 0) {
-        positiveAssetsKurus += w.balance_kurus;
+        if (w.balance_kurus > 0) {
+          positiveAssetsKurus += w.balance_kurus;
+        }
       }
     }
 
@@ -622,8 +595,6 @@ export function FinanceProvider({ children }) {
       monthlyBudgetLimitKurus,
       savingsGoalKurus,
       notifyPrefs,
-      habitStreak,
-      lastHabitYesDate,
       scheduledNotifyCount,
       setScheduledNotifyCount,
       rpgBridgeLastSyncAt,
@@ -655,7 +626,6 @@ export function FinanceProvider({ children }) {
       removeQuickButton,
       updateBudgetGoals,
       updateNotifyPrefs,
-      recordHabitYes,
       resetAllData,
     }),
     [
@@ -674,8 +644,6 @@ export function FinanceProvider({ children }) {
       monthlyBudgetLimitKurus,
       savingsGoalKurus,
       notifyPrefs,
-      habitStreak,
-      lastHabitYesDate,
       scheduledNotifyCount,
       rpgBridgeLastSyncAt,
       rpgBridgeSyncing,
@@ -706,7 +674,6 @@ export function FinanceProvider({ children }) {
       removeQuickButton,
       updateBudgetGoals,
       updateNotifyPrefs,
-      recordHabitYes,
       resetAllData,
     ]
   );

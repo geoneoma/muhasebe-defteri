@@ -56,7 +56,7 @@ export async function ensureNotificationSetup({ requestPermission = false } = {}
         identifier: ACTION_HABIT_YES,
         buttonTitle: 'Evet, kaydettim',
         options: {
-          opensAppToForeground: true,
+          opensAppToForeground: false,
         },
       },
       {
@@ -142,6 +142,7 @@ export async function syncScheduledNotifications({
           body: item.body,
           data: item.data || {},
           categoryIdentifier: item.categoryIdentifier || undefined,
+          autoDismiss: true,
         },
         trigger,
       });
@@ -167,6 +168,7 @@ export async function sendTestHabitNotification() {
         body: "Bugünkü harcamalarını Muhasebe Defteri'ne girdin mi?",
         categoryIdentifier: HABIT_CATEGORY_ID,
         data: { kind: 'habit_daily', test: true },
+        autoDismiss: true,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -184,7 +186,6 @@ export async function sendTestHabitNotification() {
 const handledResponseKeys = new Set();
 
 export function subscribeNotificationResponses({
-  onHabitYes,
   onHabitNo,
   onHabitPrompt,
   onNavigateWallets,
@@ -217,7 +218,6 @@ export function subscribeNotificationResponses({
     }
 
     if (actionId === ACTION_HABIT_YES) {
-      onHabitYes?.();
       return;
     }
     if (actionId === ACTION_HABIT_NO) {

@@ -936,15 +936,13 @@ export async function resetAllAppData() {
     await txn.runAsync('DELETE FROM quick_buttons');
 
     await txn.runAsync(
-      "UPDATE wallets SET balance_kurus = 0, scope = 'shared', updated_at = datetime('now')"
+      "UPDATE wallets SET balance_kurus = 0, scope = 'shared', include_in_net_worth = CASE WHEN slug = 'meal_card' OR type = 'meal_card' THEN 0 ELSE 1 END, updated_at = datetime('now')"
     );
 
     const resetSettings = [
       ['monthly_budget_limit_kurus', '2500000'],
       ['savings_goal_kurus', '5000000'],
       ['hide_balances', '0'],
-      ['habit_streak', '0'],
-      ['last_habit_yes_date', ''],
       ['notify_prefs', JSON.stringify(DEFAULT_NOTIFY_PREFS)],
       ['quick_buttons_seeded', '1'],
     ];

@@ -50,7 +50,6 @@ export default function SettingsScreen({ visible, onClose }) {
     soundEnabled,
     hideBalances,
     notifyPrefs,
-    habitStreak,
     scheduledNotifyCount,
     rpgBridgeLastSyncAt,
     rpgBridgeSyncing,
@@ -489,10 +488,9 @@ export default function SettingsScreen({ visible, onClose }) {
                       style={[
                         styles.switchSub,
                         { color: c.textMuted },
-                        TABULAR_STYLE,
                       ]}
                     >
-                      Seri: {habitStreak} gün · &ldquo;Bugünkü harcamaları girdin mi?&rdquo;
+                      &ldquo;Bugünkü harcamalarını girdin mi?&rdquo;
                     </Text>
                   </View>
                   <Switch
