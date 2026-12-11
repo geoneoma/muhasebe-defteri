@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -22,6 +24,7 @@ import {
   sanitizeMoneyInput,
 } from '../utils/format';
 import MoneyText from './MoneyText';
+import ScalePressable from './ScalePressable';
 
 export default function QuickPayModal({ visible, quickButton, onClose }) {
   const { theme } = useTheme();
@@ -38,6 +41,7 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
   const [amountText, setAmountText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [pendingMethod, setPendingMethod] = useState(null); // { kind: 'wallet' | 'card', item }
+  const cardAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible && quickButton) {
@@ -48,8 +52,19 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
       );
       setSubmitting(false);
       setPendingMethod(null);
+      cardAnim.stopAnimation();
+      cardAnim.setValue(0);
+      const anim = Animated.timing(cardAnim, {
+        toValue: 1,
+        duration: 190,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      });
+      anim.start();
+      return () => anim.stop();
     }
-  }, [visible, quickButton]);
+    return undefined;
+  }, [visible, quickButton, cardAnim]);
 
   const parsedKurus = useMemo(
     () => parseAmountToKurus(amountText),
@@ -184,10 +199,28 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        <View
+        <Animated.View
           style={[
             styles.card,
-            { backgroundColor: c.surface, borderColor: c.border },
+            {
+              backgroundColor: c.surface,
+              borderColor: c.border,
+              opacity: cardAnim,
+              transform: [
+                {
+                  scale: cardAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.96, 1],
+                  }),
+                },
+                {
+                  translateY: cardAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [8, 0],
+                  }),
+                },
+              ],
+            },
           ]}
         >
           <View style={styles.header}>
@@ -268,16 +301,16 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
                 {BILL_TYPES.map((bt) => {
                   const pal = getWalletColors(theme, bt.colorKey);
                   return (
-                    <Pressable
+                    <ScalePressable
                       key={bt.key}
+                      scaleTo={0.96}
                       disabled={submitting}
                       onPress={() => handleConfirmBillType(bt)}
-                      style={({ pressed }) => [
+                      style={[
                         styles.billTile,
                         {
                           backgroundColor: c.surfaceElevated,
                           borderColor: pal.color,
-                          opacity: pressed ? 0.8 : 1,
                         },
                       ]}
                     >
@@ -291,7 +324,7 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
                       >
                         {bt.label}
                       </Text>
-                    </Pressable>
+                    </ScalePressable>
                   );
                 })}
               </View>
@@ -307,16 +340,16 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
               {wallets.map((w) => {
                 const pal = getWalletColors(theme, w.color_key);
                 return (
-                  <Pressable
+                  <ScalePressable
                     key={`w-${w.id}`}
+                    scaleTo={0.96}
                     disabled={submitting}
                     onPress={() => handleSelectWallet(w)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.methodRow,
                       {
                         backgroundColor: c.surfaceElevated,
                         borderColor: c.borderSubtle,
-                        opacity: pressed ? 0.8 : 1,
                       },
                     ]}
                   >
@@ -335,7 +368,7 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
                       weight="bold"
                       style={[styles.methodBal, { color: c.textSecondary }]}
                     />
-                  </Pressable>
+                  </ScalePressable>
                 );
               })}
 
@@ -353,16 +386,16 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
                     const summary = cardSummaryMap[card.id];
                     const pal = getWalletColors(theme, card.color_key);
                     return (
-                      <Pressable
+                      <ScalePressable
                         key={`c-${card.id}`}
+                        scaleTo={0.96}
                         disabled={submitting}
                         onPress={() => handleSelectCard(card)}
-                        style={({ pressed }) => [
+                        style={[
                           styles.methodRow,
                           {
                             backgroundColor: c.surfaceElevated,
                             borderColor: c.borderSubtle,
-                            opacity: pressed ? 0.8 : 1,
                           },
                         ]}
                       >
@@ -386,14 +419,14 @@ export default function QuickPayModal({ visible, quickButton, onClose }) {
                           weight="bold"
                           style={[styles.methodBal, { color: c.safe }]}
                         />
-                      </Pressable>
+                      </ScalePressable>
                     );
                   })}
                 </>
               ) : null}
             </ScrollView>
           )}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

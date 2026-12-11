@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
+  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,6 +25,7 @@ import {
 } from '../utils/format';
 import MoneyText from '../components/MoneyText';
 import TransactionRow from '../components/TransactionRow';
+import ScalePressable from '../components/ScalePressable';
 
 const FILTER_OPTIONS = [
   { key: 'all', label: 'Tümü' },
@@ -38,7 +41,7 @@ export default function HomeScreen({
   onOpenSim,
   onOpenSettings,
 }) {
-  const { theme, isDark, toggleTheme } = useTheme();
+  const { theme, isDark, toggleTheme, animatedColors } = useTheme();
   const c = theme.colors;
   const {
     wallets,
@@ -52,6 +55,7 @@ export default function HomeScreen({
     soundEnabled,
     hideBalances,
     refreshing,
+    lastFeedback,
     refreshData,
     createIncomeOrExpense,
     createTransfer,
@@ -64,6 +68,94 @@ export default function HomeScreen({
   const [activeFilter, setActiveFilter] = useState('all');
   const [quickInput, setQuickInput] = useState('');
   const [quickSaving, setQuickSaving] = useState(false);
+
+  const themeIconAnim = useRef(new Animated.Value(1)).current;
+  const prevIsDarkRef = useRef(isDark);
+  const eyeIconScale = useRef(new Animated.Value(1)).current;
+  const prevHideRef = useRef(hideBalances);
+  const walletPulseMapRef = useRef({});
+  const lastPulseIdRef = useRef(null);
+
+  const getWalletPulse = (walletId) => {
+    if (!walletPulseMapRef.current[walletId]) {
+      walletPulseMapRef.current[walletId] = new Animated.Value(1);
+    }
+    return walletPulseMapRef.current[walletId];
+  };
+
+  useEffect(() => {
+    if (prevIsDarkRef.current === isDark) return undefined;
+    prevIsDarkRef.current = isDark;
+    themeIconAnim.stopAnimation();
+    themeIconAnim.setValue(0);
+    const anim = Animated.timing(themeIconAnim, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [isDark, themeIconAnim]);
+
+  useEffect(() => {
+    if (prevHideRef.current === hideBalances) return undefined;
+    prevHideRef.current = hideBalances;
+    eyeIconScale.stopAnimation();
+    eyeIconScale.setValue(0.84);
+    const anim = Animated.timing(eyeIconScale, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [hideBalances, eyeIconScale]);
+
+  useEffect(() => {
+    if (
+      !lastFeedback?.id ||
+      lastFeedback.id === lastPulseIdRef.current ||
+      !lastFeedback.walletIds?.length
+    ) {
+      return undefined;
+    }
+
+    lastPulseIdRef.current = lastFeedback.id;
+    const anims = lastFeedback.walletIds.map((wId) => {
+      const pulseVal = getWalletPulse(wId);
+      pulseVal.stopAnimation();
+      pulseVal.setValue(1);
+      return Animated.sequence([
+        Animated.timing(pulseVal, {
+          toValue: 0.96,
+          duration: 100,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseVal, {
+          toValue: 1,
+          duration: 120,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]);
+    });
+
+    const group = Animated.parallel(anims);
+    group.start();
+    return () => group.stop();
+  }, [lastFeedback]);
+
+  const themeIconScale = themeIconAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.84, 1],
+  });
+  const themeIconRotate = themeIconAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-24deg', '0deg'],
+  });
 
   const monthTitle = useMemo(() => formatMonthYearTitle(new Date()), []);
 
@@ -217,239 +309,269 @@ export default function HomeScreen({
   };
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: c.bg }]}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={refreshData}
-          tintColor={c.primary}
-          colors={[c.primary]}
-        />
-      }
-    >
-      {/* Top Bar */}
-      <View style={styles.topBar}>
-        <View>
-          <Text style={[styles.appTitle, { color: c.textPrimary }]}>
-            Muhasebe Defteri
-          </Text>
-          <Text style={[styles.monthSubtitle, { color: c.textSecondary }]}>
-            {monthTitle} · Ortak Bütçe
-          </Text>
-        </View>
-
-        <View style={styles.headerActions}>
-          <Pressable
-            onPress={toggleSoundEnabled}
-            accessibilityLabel="Ses efektlerini aç veya kapat"
-            style={[
-              styles.iconBtn,
-              { backgroundColor: c.surface, borderColor: c.border },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name={soundEnabled ? 'volume-high' : 'volume-off'}
-              size={18}
-              color={soundEnabled ? c.primary : c.textMuted}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={toggleTheme}
-            accessibilityLabel="Temayı değiştir"
-            style={[
-              styles.iconBtn,
-              { backgroundColor: c.surface, borderColor: c.border },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name={isDark ? 'weather-sunny' : 'moon-waning-crescent'}
-              size={18}
-              color={isDark ? c.savings : c.textPrimary}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={onOpenSettings}
-            accessibilityLabel="Ayarlar"
-            style={[
-              styles.iconBtn,
-              { backgroundColor: c.surface, borderColor: c.border },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="cog-outline"
-              size={18}
-              color={c.textSecondary}
-            />
-          </Pressable>
-        </View>
-      </View>
-
-      {/* Hero Net Worth Card */}
-      <View
-        style={[
-          styles.heroCard,
-          { backgroundColor: c.surface, borderColor: c.border },
-        ]}
+    <Animated.View style={[styles.screen, { backgroundColor: animatedColors.bg }]}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refreshData}
+            tintColor={c.primary}
+            colors={[c.primary]}
+          />
+        }
       >
-        <View style={styles.heroHeaderRow}>
-          <View style={styles.heroLabelWrap}>
-            <MaterialCommunityIcons
-              name="shield-check-outline"
-              size={16}
-              color={c.safe}
-            />
-            <Text style={[styles.heroLabel, { color: c.textSecondary }]}>
-              Toplam Ortak Net Varlık
+        {/* Top Bar */}
+        <View style={styles.topBar}>
+          <View>
+            <Text style={[styles.appTitle, { color: c.textPrimary }]}>
+              Muhasebe Defteri
+            </Text>
+            <Text style={[styles.monthSubtitle, { color: c.textSecondary }]}>
+              {monthTitle} · Ortak Bütçe
             </Text>
           </View>
 
-          <View style={styles.heroRightActions}>
-            <Pressable
-              onPress={toggleHideBalances}
-              hitSlop={8}
-              accessibilityLabel="Bakiyeleri gizle veya göster"
+          <View style={styles.headerActions}>
+            <ScalePressable
+              scaleTo={0.96}
+              onPress={toggleSoundEnabled}
+              accessibilityLabel="Ses efektlerini aç veya kapat"
               style={[
-                styles.eyeBtn,
-                { backgroundColor: c.surfaceElevated },
+                styles.iconBtn,
+                { backgroundColor: c.surface, borderColor: c.border },
               ]}
             >
               <MaterialCommunityIcons
-                name={hideBalances ? 'eye-off-outline' : 'eye-outline'}
-                size={15}
-                color={hideBalances ? c.savings : c.textSecondary}
+                name={soundEnabled ? 'volume-high' : 'volume-off'}
+                size={18}
+                color={soundEnabled ? c.primary : c.textMuted}
               />
-            </Pressable>
+            </ScalePressable>
 
-            <Pressable
-              onPress={onNavigateWallets}
+            <ScalePressable
+              scaleTo={0.96}
+              onPress={toggleTheme}
+              accessibilityLabel="Temayı değiştir"
               style={[
-                styles.walletCountPill,
-                { backgroundColor: c.surfaceElevated },
+                styles.iconBtn,
+                { backgroundColor: c.surface, borderColor: c.border },
               ]}
             >
-              <Text
-                style={[
-                  styles.walletCountText,
-                  { color: c.textSecondary },
-                  TABULAR_STYLE,
-                ]}
+              <Animated.View
+                style={{
+                  transform: [
+                    { scale: themeIconScale },
+                    { rotate: themeIconRotate },
+                  ],
+                }}
               >
-                {wallets.length} Cüzdan
-              </Text>
+                <MaterialCommunityIcons
+                  name={isDark ? 'weather-sunny' : 'moon-waning-crescent'}
+                  size={18}
+                  color={isDark ? c.savings : c.textPrimary}
+                />
+              </Animated.View>
+            </ScalePressable>
+
+            <ScalePressable
+              scaleTo={0.96}
+              onPress={onOpenSettings}
+              accessibilityLabel="Ayarlar"
+              style={[
+                styles.iconBtn,
+                { backgroundColor: c.surface, borderColor: c.border },
+              ]}
+            >
               <MaterialCommunityIcons
-                name="chevron-right"
-                size={14}
-                color={c.textMuted}
+                name="cog-outline"
+                size={18}
+                color={c.textSecondary}
               />
-            </Pressable>
+            </ScalePressable>
           </View>
         </View>
 
-        <MoneyText
-          kurus={totalNetWorthKurus}
-          weight="extraBold"
+        {/* Hero Net Worth Card */}
+        <Animated.View
           style={[
-            styles.heroAmount,
-            { color: totalNetWorthKurus < 0 ? c.expense : c.textPrimary },
-          ]}
-        />
-
-        <View
-          style={[
-            styles.distributionTrack,
-            { backgroundColor: c.surfaceElevated },
+            styles.heroCard,
+            {
+              backgroundColor: animatedColors.surface,
+              borderColor: animatedColors.border,
+            },
           ]}
         >
-          {allocationSegments.length > 0 ? (
-            allocationSegments.map((seg) => (
-              <View
-                key={seg.id}
-                style={[
-                  styles.distributionSegment,
-                  {
-                    flex: Math.max(seg.flex, 0.03),
-                    backgroundColor: seg.color,
-                  },
-                ]}
+          <View style={styles.heroHeaderRow}>
+            <View style={styles.heroLabelWrap}>
+              <MaterialCommunityIcons
+                name="shield-check-outline"
+                size={16}
+                color={c.safe}
               />
-            ))
-          ) : (
-            <View
-              style={[
-                styles.distributionSegment,
-                { flex: 1, backgroundColor: c.border },
-              ]}
-            />
-          )}
-        </View>
+              <Text style={[styles.heroLabel, { color: c.textSecondary }]}>
+                Toplam Ortak Net Varlık
+              </Text>
+            </View>
 
-        <View style={styles.walletGrid}>
-          {wallets.map((wallet) => {
-            const palette = getWalletColors(theme, wallet.color_key);
-            return (
-              <Pressable
-                key={wallet.id}
-                onPress={onNavigateWallets}
-                style={({ pressed }) => [
-                  styles.walletMiniCard,
-                  {
-                    backgroundColor: c.surfaceSoft,
-                    borderColor: c.borderSubtle,
-                    opacity: pressed ? 0.85 : 1,
-                  },
+            <View style={styles.heroRightActions}>
+              <ScalePressable
+                scaleTo={0.96}
+                onPress={toggleHideBalances}
+                hitSlop={8}
+                accessibilityLabel="Bakiyeleri gizle veya göster"
+                style={[
+                  styles.eyeBtn,
+                  { backgroundColor: c.surfaceElevated },
                 ]}
               >
-                <View style={styles.walletMiniTop}>
-                  <View
-                    style={[
-                      styles.walletMiniIcon,
-                      { backgroundColor: palette.soft },
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name={wallet.icon}
-                      size={15}
-                      color={palette.color}
-                    />
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.walletMiniName, { color: c.textSecondary }]}
-                  >
-                    {wallet.name}
-                  </Text>
-                </View>
+                <Animated.View style={{ transform: [{ scale: eyeIconScale }] }}>
+                  <MaterialCommunityIcons
+                    name={hideBalances ? 'eye-off-outline' : 'eye-outline'}
+                    size={15}
+                    color={hideBalances ? c.savings : c.textSecondary}
+                  />
+                </Animated.View>
+              </ScalePressable>
 
-                <MoneyText
-                  kurus={wallet.balance_kurus}
-                  weight="bold"
+              <Pressable
+                onPress={onNavigateWallets}
+                style={[
+                  styles.walletCountPill,
+                  { backgroundColor: c.surfaceElevated },
+                ]}
+              >
+                <Text
                   style={[
-                    styles.walletMiniAmount,
+                    styles.walletCountText,
+                    { color: c.textSecondary },
+                    TABULAR_STYLE,
+                  ]}
+                >
+                  {wallets.length} Cüzdan
+                </Text>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={14}
+                  color={c.textMuted}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <MoneyText
+            kurus={totalNetWorthKurus}
+            weight="extraBold"
+            style={[
+              styles.heroAmount,
+              { color: totalNetWorthKurus < 0 ? c.expense : c.textPrimary },
+            ]}
+          />
+
+          <View
+            style={[
+              styles.distributionTrack,
+              { backgroundColor: c.surfaceElevated },
+            ]}
+          >
+            {allocationSegments.length > 0 ? (
+              allocationSegments.map((seg) => (
+                <View
+                  key={seg.id}
+                  style={[
+                    styles.distributionSegment,
                     {
-                      color:
-                        wallet.balance_kurus < 0 ? c.expense : c.textPrimary,
+                      flex: Math.max(seg.flex, 0.03),
+                      backgroundColor: seg.color,
                     },
                   ]}
                 />
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+              ))
+            ) : (
+              <View
+                style={[
+                  styles.distributionSegment,
+                  { flex: 1, backgroundColor: c.border },
+                ]}
+              />
+            )}
+          </View>
 
-      {/* Monthly Cash Flow Summary */}
-      <View
-        style={[
-          styles.monthlyCard,
-          { backgroundColor: c.surface, borderColor: c.border },
-        ]}
-      >
+          <View style={styles.walletGrid}>
+            {wallets.map((wallet) => {
+              const palette = getWalletColors(theme, wallet.color_key);
+              const pulseScale = getWalletPulse(wallet.id);
+              return (
+                <Animated.View
+                  key={wallet.id}
+                  style={[
+                    styles.walletMiniSlot,
+                    { transform: [{ scale: pulseScale }] },
+                  ]}
+                >
+                  <ScalePressable
+                    scaleTo={0.96}
+                    onPress={onNavigateWallets}
+                    style={[
+                      styles.walletMiniCard,
+                      {
+                        backgroundColor: c.surfaceSoft,
+                        borderColor: c.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <View style={styles.walletMiniTop}>
+                      <View
+                        style={[
+                          styles.walletMiniIcon,
+                          { backgroundColor: palette.soft },
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name={wallet.icon}
+                          size={15}
+                          color={palette.color}
+                        />
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.walletMiniName, { color: c.textSecondary }]}
+                      >
+                        {wallet.name}
+                      </Text>
+                    </View>
+
+                    <MoneyText
+                      kurus={wallet.balance_kurus}
+                      weight="bold"
+                      style={[
+                        styles.walletMiniAmount,
+                        {
+                          color:
+                            wallet.balance_kurus < 0 ? c.expense : c.textPrimary,
+                        },
+                      ]}
+                    />
+                  </ScalePressable>
+                </Animated.View>
+              );
+            })}
+          </View>
+        </Animated.View>
+
+        {/* Monthly Cash Flow Summary */}
+        <Animated.View
+          style={[
+            styles.monthlyCard,
+            {
+              backgroundColor: animatedColors.surface,
+              borderColor: animatedColors.border,
+            },
+          ]}
+        >
         <View style={styles.monthlyCol}>
           <Text style={[styles.monthlyLabel, { color: c.textSecondary }]}>
             Bu Ay Gelir
@@ -501,43 +623,47 @@ export default function HomeScreen({
             ]}
           />
         </View>
-      </View>
+        </Animated.View>
 
-      {/* Natural-Language Turkish Quick Entry */}
-      <View
-        style={[
-          styles.nlpCard,
-          { backgroundColor: c.surface, borderColor: c.border },
-        ]}
-      >
-        <View style={styles.nlpHeader}>
-          <View style={styles.nlpTitleRow}>
-            <MaterialCommunityIcons
-              name="text-recognition"
-              size={16}
-              color={c.primary}
-            />
-            <Text style={[styles.nlpTitle, { color: c.textPrimary }]}>
-              Türkçe Hızlı Ekle
-            </Text>
+        {/* Natural-Language Turkish Quick Entry */}
+        <Animated.View
+          style={[
+            styles.nlpCard,
+            {
+              backgroundColor: animatedColors.surface,
+              borderColor: animatedColors.border,
+            },
+          ]}
+        >
+          <View style={styles.nlpHeader}>
+            <View style={styles.nlpTitleRow}>
+              <MaterialCommunityIcons
+                name="text-recognition"
+                size={16}
+                color={c.primary}
+              />
+              <Text style={[styles.nlpTitle, { color: c.textPrimary }]}>
+                Türkçe Hızlı Ekle
+              </Text>
+            </View>
+            <ScalePressable
+              scaleTo={0.96}
+              onPress={onOpenSim}
+              style={[
+                styles.simMiniBtn,
+                { backgroundColor: c.savingsSoft },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="calculator-variant-outline"
+                size={13}
+                color={c.savings}
+              />
+              <Text style={[styles.simMiniText, { color: c.savings }]}>
+                Alabilir miyim?
+              </Text>
+            </ScalePressable>
           </View>
-          <Pressable
-            onPress={onOpenSim}
-            style={[
-              styles.simMiniBtn,
-              { backgroundColor: c.savingsSoft },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="calculator-variant-outline"
-              size={13}
-              color={c.savings}
-            />
-            <Text style={[styles.simMiniText, { color: c.savings }]}>
-              Alabilir miyim?
-            </Text>
-          </Pressable>
-        </View>
 
         <View
           style={[
@@ -682,132 +808,132 @@ export default function HomeScreen({
             )}
           </View>
         ) : null}
-      </View>
+        </Animated.View>
 
-      {/* Quick Preset Buttons */}
-      <View style={styles.quickButtonsHeader}>
-        <Text style={[styles.quickButtonsTitle, { color: c.textSecondary }]}>
-          Hızlı Butonlar
-        </Text>
-        <Pressable onPress={onOpenSettings} hitSlop={6}>
-          <Text style={[styles.quickButtonsEdit, { color: c.primary }]}>
-            Düzenle
+        {/* Quick Preset Buttons */}
+        <View style={styles.quickButtonsHeader}>
+          <Text style={[styles.quickButtonsTitle, { color: c.textSecondary }]}>
+            Hızlı Butonlar
           </Text>
-        </Pressable>
-      </View>
+          <Pressable onPress={onOpenSettings} hitSlop={6}>
+            <Text style={[styles.quickButtonsEdit, { color: c.primary }]}>
+              Düzenle
+            </Text>
+          </Pressable>
+        </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.quickButtonsRow}
-      >
-        {quickButtons.map((btn) => (
-          <Pressable
-            key={btn.id}
-            onPress={() => handlePressQuickButton(btn)}
-            style={({ pressed }) => [
-              styles.qbPill,
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.quickButtonsRow}
+        >
+          {quickButtons.map((btn) => (
+            <ScalePressable
+              key={btn.id}
+              scaleTo={0.96}
+              onPress={() => handlePressQuickButton(btn)}
+              style={[
+                styles.qbPill,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: c.border,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={btn.icon || 'flash-outline'}
+                size={16}
+                color={
+                  btn.type === 'transfer'
+                    ? c.transfer
+                    : btn.type === 'income'
+                    ? c.income
+                    : c.mealCard
+                }
+              />
+              <Text style={[styles.qbPillLabel, { color: c.textPrimary }]}>
+                {btn.label}
+              </Text>
+              {btn.amount_kurus > 0 ? (
+                <Text
+                  style={[
+                    styles.qbPillAmount,
+                    { color: c.textMuted },
+                    TABULAR_STYLE,
+                  ]}
+                >
+                  {formatTRY(btn.amount_kurus, { showDecimals: false })}
+                </Text>
+              ) : null}
+            </ScalePressable>
+          ))}
+        </ScrollView>
+
+        {/* Quick Action Pills */}
+        <View style={styles.quickRow}>
+          <ScalePressable
+            scaleTo={0.96}
+            onPress={() => onOpenAddModal('expense')}
+            style={[
+              styles.quickBtn,
               {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                opacity: pressed ? 0.8 : 1,
+                backgroundColor: c.expenseSoft,
+                borderColor: c.expense,
               },
             ]}
           >
             <MaterialCommunityIcons
-              name={btn.icon || 'flash-outline'}
-              size={16}
-              color={
-                btn.type === 'transfer'
-                  ? c.transfer
-                  : btn.type === 'income'
-                  ? c.income
-                  : c.mealCard
-              }
+              name="arrow-up-circle-outline"
+              size={18}
+              color={c.expense}
             />
-            <Text style={[styles.qbPillLabel, { color: c.textPrimary }]}>
-              {btn.label}
+            <Text style={[styles.quickBtnText, { color: c.expense }]}>
+              Gider Ekle
             </Text>
-            {btn.amount_kurus > 0 ? (
-              <Text
-                style={[
-                  styles.qbPillAmount,
-                  { color: c.textMuted },
-                  TABULAR_STYLE,
-                ]}
-              >
-                {formatTRY(btn.amount_kurus, { showDecimals: false })}
-              </Text>
-            ) : null}
-          </Pressable>
-        ))}
-      </ScrollView>
+          </ScalePressable>
 
-      {/* Quick Action Pills */}
-      <View style={styles.quickRow}>
-        <Pressable
-          onPress={() => onOpenAddModal('expense')}
-          style={({ pressed }) => [
-            styles.quickBtn,
-            {
-              backgroundColor: c.expenseSoft,
-              borderColor: c.expense,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="arrow-up-circle-outline"
-            size={18}
-            color={c.expense}
-          />
-          <Text style={[styles.quickBtnText, { color: c.expense }]}>
-            Gider Ekle
-          </Text>
-        </Pressable>
+          <ScalePressable
+            scaleTo={0.96}
+            onPress={() => onOpenAddModal('income')}
+            style={[
+              styles.quickBtn,
+              {
+                backgroundColor: c.incomeSoft,
+                borderColor: c.income,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="arrow-down-circle-outline"
+              size={18}
+              color={c.income}
+            />
+            <Text style={[styles.quickBtnText, { color: c.income }]}>
+              Gelir Ekle
+            </Text>
+          </ScalePressable>
 
-        <Pressable
-          onPress={() => onOpenAddModal('income')}
-          style={({ pressed }) => [
-            styles.quickBtn,
-            {
-              backgroundColor: c.incomeSoft,
-              borderColor: c.income,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="arrow-down-circle-outline"
-            size={18}
-            color={c.income}
-          />
-          <Text style={[styles.quickBtnText, { color: c.income }]}>
-            Gelir Ekle
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => onOpenAddModal('transfer')}
-          style={({ pressed }) => [
-            styles.quickBtn,
-            {
-              backgroundColor: c.transferSoft,
-              borderColor: c.transfer,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="swap-horizontal"
-            size={18}
-            color={c.transfer}
-          />
-          <Text style={[styles.quickBtnText, { color: c.transfer }]}>
-            Virman
-          </Text>
-        </Pressable>
-      </View>
+          <ScalePressable
+            scaleTo={0.96}
+            onPress={() => onOpenAddModal('transfer')}
+            style={[
+              styles.quickBtn,
+              {
+                backgroundColor: c.transferSoft,
+                borderColor: c.transfer,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="swap-horizontal"
+              size={18}
+              color={c.transfer}
+            />
+            <Text style={[styles.quickBtnText, { color: c.transfer }]}>
+              Virman
+            </Text>
+          </ScalePressable>
+        </View>
 
       {/* Ledger Section Header & Filters */}
       <View style={styles.sectionHeader}>
@@ -864,10 +990,13 @@ export default function HomeScreen({
 
       {/* Grouped Transactions */}
       {groupedTransactions.length === 0 ? (
-        <View
+        <Animated.View
           style={[
             styles.emptyCard,
-            { backgroundColor: c.surface, borderColor: c.border },
+            {
+              backgroundColor: animatedColors.surface,
+              borderColor: animatedColors.border,
+            },
           ]}
         >
           <View
@@ -910,7 +1039,7 @@ export default function HomeScreen({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       ) : (
         groupedTransactions.map((group) => (
           <View key={group.dayKey} style={styles.dayGroup}>
@@ -942,6 +1071,7 @@ export default function HomeScreen({
         ))
       )}
     </ScrollView>
+    </Animated.View>
   );
 }
 
@@ -1049,8 +1179,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  walletMiniCard: {
+  walletMiniSlot: {
     width: '48.6%',
+  },
+  walletMiniCard: {
+    width: '100%',
     borderRadius: RADII.md,
     borderWidth: 1,
     paddingVertical: 10,

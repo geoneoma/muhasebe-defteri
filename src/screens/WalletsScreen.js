@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,7 +23,7 @@ const isAssetWallet = (w) =>
   w.type !== 'meal_card';
 
 export default function WalletsScreen({ onOpenAddModal }) {
-  const { theme } = useTheme();
+  const { theme, animatedColors } = useTheme();
   const c = theme.colors;
   const {
     wallets,
@@ -67,7 +68,7 @@ export default function WalletsScreen({ onOpenAddModal }) {
   const assetWalletCount = wallets.filter(isAssetWallet).length;
 
   return (
-    <View style={[styles.screen, { backgroundColor: c.bg }]}>
+    <Animated.View style={[styles.screen, { backgroundColor: animatedColors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -93,12 +94,12 @@ export default function WalletsScreen({ onOpenAddModal }) {
         </View>
 
         {/* Summary Card */}
-        <View
+        <Animated.View
           style={[
             styles.summaryCard,
             {
-              backgroundColor: c.surface,
-              borderColor: c.border,
+              backgroundColor: animatedColors.surface,
+              borderColor: animatedColors.border,
             },
           ]}
         >
@@ -162,7 +163,7 @@ export default function WalletsScreen({ onOpenAddModal }) {
               </View>
             </View>
           ) : null}
-        </View>
+        </Animated.View>
 
         {/* Wallet Cards */}
         {wallets.map((wallet) => {
@@ -432,7 +433,7 @@ export default function WalletsScreen({ onOpenAddModal }) {
         wallet={adjustWallet}
         onClose={() => setAdjustWallet(null)}
       />
-    </View>
+    </Animated.View>
   );
 }
 

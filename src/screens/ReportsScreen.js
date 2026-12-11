@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,7 +24,7 @@ const PERIODS = [
 ];
 
 export default function ReportsScreen({ onOpenSim, onOpenSettings }) {
-  const { theme } = useTheme();
+  const { theme, animatedColors } = useTheme();
   const c = theme.colors;
   const {
     transactions,
@@ -85,11 +86,12 @@ export default function ReportsScreen({ onOpenSim, onOpenSettings }) {
   }, [report.bills]);
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: c.bg }]}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
+    <Animated.View style={[styles.screen, { backgroundColor: animatedColors.bg }]}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={async () => {
@@ -651,7 +653,8 @@ export default function ReportsScreen({ onOpenSim, onOpenSettings }) {
           />
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </Animated.View>
   );
 }
 

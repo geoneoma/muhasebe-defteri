@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
   BackHandler,
+  Easing,
   Pressable,
   StyleSheet,
   Text,
@@ -34,6 +36,9 @@ import {
 } from './src/notify';
 import SplashOverlay from './src/components/SplashOverlay';
 import QuickPayModal from './src/components/QuickPayModal';
+import ScalePressable from './src/components/ScalePressable';
+import ActionMenuOverlay from './src/components/ActionMenuOverlay';
+import TransactionFeedbackToast from './src/components/TransactionFeedbackToast';
 import HomeScreen from './src/screens/HomeScreen';
 import WalletsScreen from './src/screens/WalletsScreen';
 import PlanScreen from './src/screens/PlanScreen';
@@ -46,7 +51,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 configureNotificationHandler();
 
 function AppShell() {
-  const { theme } = useTheme();
+  const { theme, animatedColors } = useTheme();
   const c = theme.colors;
   const {
     creditCards,
@@ -58,6 +63,7 @@ function AppShell() {
   } = useFinance();
 
   const [activeTab, setActiveTab] = useState('home');
+  const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [addModalState, setAddModalState] = useState({
     visible: false,
     type: 'expense',
@@ -67,9 +73,39 @@ function AppShell() {
   const [simVisible, setSimVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [quickPayButton, setQuickPayButton] = useState(null);
+  const fabRotate = useRef(new Animated.Value(0)).current;
   const hasOpenOverlayRef = useRef(false);
   hasOpenOverlayRef.current =
-    settingsVisible || simVisible || Boolean(quickPayButton);
+    settingsVisible || simVisible || Boolean(quickPayButton) || actionMenuOpen;
+
+  useEffect(() => {
+    const anim = Animated.timing(fabRotate, {
+      toValue: actionMenuOpen ? 1 : 0,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [actionMenuOpen, fabRotate]);
+
+  const fabSpin = fabRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '45deg'],
+  });
+
+  const handleSelectTab = useCallback((tab) => {
+    setActionMenuOpen(false);
+    setActiveTab(tab);
+  }, []);
+
+  const handleSelectActionMenu = useCallback(
+    (type) => {
+      setActionMenuOpen(false);
+      openAddModal(type);
+    },
+    [openAddModal]
+  );
 
   const openAddModal = useCallback(
     (type = 'expense', walletId = null, draft = null) => {
@@ -121,6 +157,7 @@ function AppShell() {
 
   const handleHabitNo = useCallback(() => {
     const wasOverlayOpen = hasOpenOverlayRef.current;
+    setActionMenuOpen(false);
     setSettingsVisible(false);
     setSimVisible(false);
     setQuickPayButton(null);
@@ -149,12 +186,14 @@ function AppShell() {
         );
       },
       onNavigateWallets: () => {
+        setActionMenuOpen(false);
         setSettingsVisible(false);
         setSimVisible(false);
         setQuickPayButton(null);
         setActiveTab('wallets');
       },
       onNavigatePlan: () => {
+        setActionMenuOpen(false);
         setSettingsVisible(false);
         setSimVisible(false);
         setQuickPayButton(null);
@@ -169,6 +208,10 @@ function AppShell() {
       () => {
         if (addModalState.visible) {
           closeAddModal();
+          return true;
+        }
+        if (actionMenuOpen) {
+          setActionMenuOpen(false);
           return true;
         }
         if (quickPayButton) {
@@ -193,6 +236,7 @@ function AppShell() {
     return () => subscription.remove();
   }, [
     activeTab,
+    actionMenuOpen,
     addModalState.visible,
     quickPayButton,
     simVisible,
@@ -227,144 +271,168 @@ function AppShell() {
   };
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={[styles.root, { backgroundColor: c.bg }]}
-    >
-      <StatusBar style={theme.statusBarStyle} backgroundColor={c.bg} />
+    <Animated.View style={[styles.root, { backgroundColor: animatedColors.bg }]}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+        <StatusBar
+          style={theme.statusBarStyle}
+          backgroundColor={c.bg}
+          animated
+        />
 
-      <View style={styles.contentArea}>{renderScreen()}</View>
-
-      {/* Bottom Tab Bar (4 Tabs + Center FAB) */}
-      <SafeAreaView
-        edges={['bottom']}
-        style={[
-          styles.tabBarContainer,
-          { backgroundColor: c.surface, borderTopColor: c.border },
-        ]}
-      >
-        <View style={styles.tabBar}>
-          <Pressable
-            onPress={() => setActiveTab('home')}
-            style={styles.tabItem}
-          >
-            <MaterialCommunityIcons
-              name={activeTab === 'home' ? 'book-open-variant' : 'book-outline'}
-              size={21}
-              color={activeTab === 'home' ? c.primary : c.textMuted}
-            />
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: activeTab === 'home' ? c.primary : c.textMuted },
-              ]}
-            >
-              Defter
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('wallets')}
-            style={styles.tabItem}
-          >
-            <MaterialCommunityIcons
-              name={activeTab === 'wallets' ? 'wallet' : 'wallet-outline'}
-              size={21}
-              color={activeTab === 'wallets' ? c.primary : c.textMuted}
-            />
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: activeTab === 'wallets' ? c.primary : c.textMuted },
-              ]}
-            >
-              Cüzdan
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => openAddModal('expense')}
-            accessibilityLabel="Yeni işlem ekle"
-            style={({ pressed }) => [
-              styles.fabButton,
-              {
-                backgroundColor: c.primary,
-                opacity: pressed ? 0.88 : 1,
-              },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="plus"
-              size={26}
-              color={c.textOnAccent}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('plan')}
-            style={styles.tabItem}
-          >
-            <MaterialCommunityIcons
-              name={
-                activeTab === 'plan'
-                  ? 'credit-card-clock'
-                  : 'credit-card-clock-outline'
-              }
-              size={21}
-              color={activeTab === 'plan' ? c.primary : c.textMuted}
-            />
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: activeTab === 'plan' ? c.primary : c.textMuted },
-              ]}
-            >
-              Plan
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('reports')}
-            style={styles.tabItem}
-          >
-            <MaterialCommunityIcons
-              name={activeTab === 'reports' ? 'chart-box' : 'chart-box-outline'}
-              size={21}
-              color={activeTab === 'reports' ? c.primary : c.textMuted}
-            />
-            <Text
-              style={[
-                styles.tabLabel,
-                { color: activeTab === 'reports' ? c.primary : c.textMuted },
-              ]}
-            >
-              Rapor
-            </Text>
-          </Pressable>
+        <View style={styles.contentArea}>
+          {renderScreen()}
+          <TransactionFeedbackToast />
+          <ActionMenuOverlay
+            visible={actionMenuOpen}
+            onClose={() => setActionMenuOpen(false)}
+            onSelect={handleSelectActionMenu}
+          />
         </View>
+
+        {/* Bottom Tab Bar (4 Tabs + Center FAB) */}
+        <Animated.View
+          style={[
+            styles.tabBarContainer,
+            {
+              backgroundColor: animatedColors.surface,
+              borderTopColor: animatedColors.border,
+            },
+          ]}
+        >
+          <SafeAreaView edges={['bottom']}>
+            <View style={styles.tabBar}>
+              <Pressable
+                onPress={() => handleSelectTab('home')}
+                style={styles.tabItem}
+              >
+                <MaterialCommunityIcons
+                  name={
+                    activeTab === 'home' ? 'book-open-variant' : 'book-outline'
+                  }
+                  size={21}
+                  color={activeTab === 'home' ? c.primary : c.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    { color: activeTab === 'home' ? c.primary : c.textMuted },
+                  ]}
+                >
+                  Defter
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => handleSelectTab('wallets')}
+                style={styles.tabItem}
+              >
+                <MaterialCommunityIcons
+                  name={activeTab === 'wallets' ? 'wallet' : 'wallet-outline'}
+                  size={21}
+                  color={activeTab === 'wallets' ? c.primary : c.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: activeTab === 'wallets' ? c.primary : c.textMuted,
+                    },
+                  ]}
+                >
+                  Cüzdan
+                </Text>
+              </Pressable>
+
+              <ScalePressable
+                scaleTo={0.96}
+                onPress={() => setActionMenuOpen((prev) => !prev)}
+                accessibilityLabel={
+                  actionMenuOpen
+                    ? 'Aksiyon menüsünü kapat'
+                    : 'Hızlı işlem menüsünü aç'
+                }
+                style={[styles.fabButton, { backgroundColor: c.primary }]}
+              >
+                <Animated.View style={{ transform: [{ rotate: fabSpin }] }}>
+                  <MaterialCommunityIcons
+                    name="plus"
+                    size={26}
+                    color={c.textOnAccent}
+                  />
+                </Animated.View>
+              </ScalePressable>
+
+              <Pressable
+                onPress={() => handleSelectTab('plan')}
+                style={styles.tabItem}
+              >
+                <MaterialCommunityIcons
+                  name={
+                    activeTab === 'plan'
+                      ? 'credit-card-clock'
+                      : 'credit-card-clock-outline'
+                  }
+                  size={21}
+                  color={activeTab === 'plan' ? c.primary : c.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    { color: activeTab === 'plan' ? c.primary : c.textMuted },
+                  ]}
+                >
+                  Plan
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => handleSelectTab('reports')}
+                style={styles.tabItem}
+              >
+                <MaterialCommunityIcons
+                  name={
+                    activeTab === 'reports' ? 'chart-box' : 'chart-box-outline'
+                  }
+                  size={21}
+                  color={activeTab === 'reports' ? c.primary : c.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: activeTab === 'reports' ? c.primary : c.textMuted,
+                    },
+                  ]}
+                >
+                  Rapor
+                </Text>
+              </Pressable>
+            </View>
+          </SafeAreaView>
+        </Animated.View>
+
+        <AddModal
+          visible={addModalState.visible}
+          initialType={addModalState.type}
+          initialWalletId={addModalState.walletId}
+          initialDraft={addModalState.draft}
+          onClose={closeAddModal}
+        />
+
+        <QuickPayModal
+          visible={Boolean(quickPayButton)}
+          quickButton={quickPayButton}
+          onClose={() => setQuickPayButton(null)}
+        />
+
+        <SimModal visible={simVisible} onClose={() => setSimVisible(false)} />
+
+        <SettingsScreen
+          visible={settingsVisible}
+          onClose={() => setSettingsVisible(false)}
+        />
       </SafeAreaView>
-
-      <AddModal
-        visible={addModalState.visible}
-        initialType={addModalState.type}
-        initialWalletId={addModalState.walletId}
-        initialDraft={addModalState.draft}
-        onClose={closeAddModal}
-      />
-
-      <QuickPayModal
-        visible={Boolean(quickPayButton)}
-        quickButton={quickPayButton}
-        onClose={() => setQuickPayButton(null)}
-      />
-
-      <SimModal visible={simVisible} onClose={() => setSimVisible(false)} />
-
-      <SettingsScreen
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-      />
-    </SafeAreaView>
+    </Animated.View>
   );
 }
 

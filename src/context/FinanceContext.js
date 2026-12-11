@@ -89,7 +89,19 @@ export function FinanceProvider({ children }) {
   const [rpgBridgeLastSyncAt, setRpgBridgeLastSyncAt] = useState('');
   const [rpgBridgeSyncing, setRpgBridgeSyncing] = useState(false);
   const hasStartupBridgeSyncedRef = useRef(false);
+  const [lastFeedback, setLastFeedback] = useState(null);
+  const walletsRef = useRef(wallets);
+  walletsRef.current = wallets;
+  const cardsRef = useRef(creditCards);
+  cardsRef.current = creditCards;
   const mountedRef = useRef(true);
+
+  const emitFeedback = useCallback((info) => {
+    setLastFeedback({
+      id: Date.now() + Math.random(),
+      ...info,
+    });
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -217,18 +229,44 @@ export function FinanceProvider({ children }) {
     async (payload) => {
       await addIncomeOrExpense(payload);
       await loadData({ silent: true });
+      const walletName =
+        walletsRef.current.find((w) => w.id === payload?.walletId)?.name || '';
+      emitFeedback({
+        type: payload?.type === 'income' ? 'income' : 'expense',
+        amountKurus: payload?.amountKurus || 0,
+        title: payload?.title || '',
+        sourceName: walletName,
+        targetName: '',
+        walletIds: payload?.walletId ? [payload.walletId] : [],
+      });
       if (savingsWalletIds.has(payload?.walletId)) {
         fireSilentRpgSync();
       }
       await playFeedbackSound('success', soundEnabled);
     },
-    [loadData, soundEnabled, savingsWalletIds, fireSilentRpgSync]
+    [loadData, soundEnabled, savingsWalletIds, fireSilentRpgSync, emitFeedback]
   );
 
   const createTransfer = useCallback(
     async (payload) => {
       await addTransfer(payload);
       await loadData({ silent: true });
+      const sourceName =
+        walletsRef.current.find((w) => w.id === payload?.sourceWalletId)
+          ?.name || '';
+      const targetName =
+        walletsRef.current.find((w) => w.id === payload?.targetWalletId)
+          ?.name || '';
+      emitFeedback({
+        type: 'transfer',
+        amountKurus: payload?.amountKurus || 0,
+        title: payload?.title || '',
+        sourceName,
+        targetName,
+        walletIds: [payload?.sourceWalletId, payload?.targetWalletId].filter(
+          Boolean
+        ),
+      });
       if (
         savingsWalletIds.has(payload?.sourceWalletId) ||
         savingsWalletIds.has(payload?.targetWalletId)
@@ -237,7 +275,7 @@ export function FinanceProvider({ children }) {
       }
       await playFeedbackSound('transfer', soundEnabled);
     },
-    [loadData, soundEnabled, savingsWalletIds, fireSilentRpgSync]
+    [loadData, soundEnabled, savingsWalletIds, fireSilentRpgSync, emitFeedback]
   );
 
   const reconcileWalletBalance = useCallback(
@@ -321,9 +359,19 @@ export function FinanceProvider({ children }) {
     async (payload) => {
       await addCardPurchase(payload);
       await loadData({ silent: true });
+      const cardName =
+        cardsRef.current.find((c) => c.id === payload?.cardId)?.name || '';
+      emitFeedback({
+        type: 'expense',
+        amountKurus: payload?.totalAmountKurus || 0,
+        title: payload?.title || '',
+        sourceName: cardName,
+        targetName: '',
+        walletIds: [],
+      });
       await playFeedbackSound('success', soundEnabled);
     },
-    [loadData, soundEnabled]
+    [loadData, soundEnabled, emitFeedback]
   );
 
   const payInstallment = useCallback(
@@ -600,6 +648,7 @@ export function FinanceProvider({ children }) {
       rpgBridgeLastSyncAt,
       rpgBridgeSyncing,
       syncRpgBridgeNow,
+      lastFeedback,
       ...derived,
       refreshData,
       createIncomeOrExpense,
@@ -648,6 +697,7 @@ export function FinanceProvider({ children }) {
       rpgBridgeLastSyncAt,
       rpgBridgeSyncing,
       syncRpgBridgeNow,
+      lastFeedback,
       derived,
       refreshData,
       createIncomeOrExpense,

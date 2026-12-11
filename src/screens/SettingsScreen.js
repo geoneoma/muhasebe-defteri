@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -40,7 +41,7 @@ const ICON_OPTIONS = [
 const HABIT_HOURS = [20, 21, 22];
 
 export default function SettingsScreen({ visible, onClose }) {
-  const { theme, isDark, toggleTheme } = useTheme();
+  const { theme, isDark, toggleTheme, animatedColors } = useTheme();
   const c = theme.colors;
   const {
     wallets,
@@ -237,23 +238,29 @@ export default function SettingsScreen({ visible, onClose }) {
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
-        <View style={[styles.header, { borderBottomColor: c.borderSubtle }]}>
-          <Text style={[styles.headerTitle, { color: c.textPrimary }]}>
-            Ayarlar & Tercihler
-          </Text>
-          <Pressable
-            onPress={onClose}
-            hitSlop={8}
-            style={[styles.closeBtn, { backgroundColor: c.surface }]}
+      <Animated.View style={[styles.safe, { backgroundColor: animatedColors.bg }]}>
+        <SafeAreaView style={styles.safe}>
+          <Animated.View
+            style={[
+              styles.header,
+              { borderBottomColor: animatedColors.borderSubtle },
+            ]}
           >
-            <MaterialCommunityIcons
-              name="close"
-              size={20}
-              color={c.textSecondary}
-            />
-          </Pressable>
-        </View>
+            <Text style={[styles.headerTitle, { color: c.textPrimary }]}>
+              Ayarlar & Tercihler
+            </Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={8}
+              style={[styles.closeBtn, { backgroundColor: c.surface }]}
+            >
+              <MaterialCommunityIcons
+                name="close"
+                size={20}
+                color={c.textSecondary}
+              />
+            </Pressable>
+          </Animated.View>
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -268,10 +275,13 @@ export default function SettingsScreen({ visible, onClose }) {
           >
             Görünüm, Gizlilik & Ses
           </Text>
-          <View
+          <Animated.View
             style={[
               styles.card,
-              { backgroundColor: c.surface, borderColor: c.border },
+              {
+                backgroundColor: animatedColors.surface,
+                borderColor: animatedColors.border,
+              },
             ]}
           >
             <View style={styles.switchRow}>
@@ -335,7 +345,7 @@ export default function SettingsScreen({ visible, onClose }) {
                 trackColor={{ false: c.border, true: c.primary }}
               />
             </View>
-          </View>
+          </Animated.View>
 
           {/* Notifications Section */}
           <View style={styles.sectionHeader}>
@@ -359,10 +369,13 @@ export default function SettingsScreen({ visible, onClose }) {
             ) : null}
           </View>
 
-          <View
+          <Animated.View
             style={[
               styles.card,
-              { backgroundColor: c.surface, borderColor: c.border },
+              {
+                backgroundColor: animatedColors.surface,
+                borderColor: animatedColors.border,
+              },
             ]}
           >
             <View style={styles.switchRow}>
@@ -569,7 +582,7 @@ export default function SettingsScreen({ visible, onClose }) {
                 </Pressable>
               </>
             ) : null}
-          </View>
+          </Animated.View>
 
           {/* Quick Buttons Section */}
           <View style={styles.sectionHeader}>
@@ -587,10 +600,13 @@ export default function SettingsScreen({ visible, onClose }) {
             </Pressable>
           </View>
 
-          <View
+          <Animated.View
             style={[
               styles.card,
-              { backgroundColor: c.surface, borderColor: c.border },
+              {
+                backgroundColor: animatedColors.surface,
+                borderColor: animatedColors.border,
+              },
             ]}
           >
             {quickButtons.length === 0 ? (
@@ -675,7 +691,7 @@ export default function SettingsScreen({ visible, onClose }) {
                 </View>
               ))
             )}
-          </View>
+          </Animated.View>
 
           {/* Budget & Savings Goals */}
           <Text
@@ -686,10 +702,13 @@ export default function SettingsScreen({ visible, onClose }) {
           >
             Bütçe & Birikim Hedefleri
           </Text>
-          <View
+          <Animated.View
             style={[
               styles.card,
-              { backgroundColor: c.surface, borderColor: c.border },
+              {
+                backgroundColor: animatedColors.surface,
+                borderColor: animatedColors.border,
+              },
             ]}
           >
             <Text style={[styles.fieldLabel, { color: c.textSecondary }]}>
@@ -736,7 +755,7 @@ export default function SettingsScreen({ visible, onClose }) {
                 Hedefleri Kaydet
               </Text>
             </Pressable>
-          </View>
+          </Animated.View>
 
           {/* Danger Zone: Reset All */}
           <Text
@@ -747,10 +766,10 @@ export default function SettingsScreen({ visible, onClose }) {
           >
             Veri Yönetimi
           </Text>
-          <View
+          <Animated.View
             style={[
               styles.card,
-              { backgroundColor: c.surface, borderColor: c.expense },
+              { backgroundColor: animatedColors.surface, borderColor: c.expense },
             ]}
           >
             <Text style={[styles.resetDesc, { color: c.textSecondary }]}>
@@ -770,7 +789,7 @@ export default function SettingsScreen({ visible, onClose }) {
                 Her Şeyi Sıfırla
               </Text>
             </Pressable>
-          </View>
+          </Animated.View>
 
           {/* Silent RPG Bridge Status */}
           <View style={styles.rpgBridgeRow}>
@@ -1087,7 +1106,8 @@ export default function SettingsScreen({ visible, onClose }) {
             </ScrollView>
           </View>
         </Modal>
-      </SafeAreaView>
+        </SafeAreaView>
+      </Animated.View>
     </Modal>
   );
 }

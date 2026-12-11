@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,7 +17,7 @@ import LoansPanel from '../components/LoansPanel';
 import SubsPanel from '../components/SubsPanel';
 
 export default function PlanScreen({ onOpenSim }) {
-  const { theme } = useTheme();
+  const { theme, animatedColors } = useTheme();
   const c = theme.colors;
   const {
     creditCards,
@@ -39,19 +40,20 @@ export default function PlanScreen({ onOpenSim }) {
   ];
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: c.bg }]}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={refreshData}
-          tintColor={c.primary}
-          colors={[c.primary]}
-        />
-      }
-    >
+    <Animated.View style={[styles.screen, { backgroundColor: animatedColors.bg }]}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refreshData}
+            tintColor={c.primary}
+            colors={[c.primary]}
+          />
+        }
+      >
       <View style={styles.header}>
         <View>
           <Text style={[styles.title, { color: c.textPrimary }]}>
@@ -81,10 +83,13 @@ export default function PlanScreen({ onOpenSim }) {
       </View>
 
       {/* Segmented Switcher */}
-      <View
+      <Animated.View
         style={[
           styles.segmentWrap,
-          { backgroundColor: c.surface, borderColor: c.border },
+          {
+            backgroundColor: animatedColors.surface,
+            borderColor: animatedColors.border,
+          },
         ]}
       >
         {tabs.map((tab) => {
@@ -127,12 +132,13 @@ export default function PlanScreen({ onOpenSim }) {
             </Pressable>
           );
         })}
-      </View>
+      </Animated.View>
 
       {subTab === 'cards' ? <CardsPanel /> : null}
       {subTab === 'loans' ? <LoansPanel /> : null}
       {subTab === 'subs' ? <SubsPanel /> : null}
-    </ScrollView>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
